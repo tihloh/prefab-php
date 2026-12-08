@@ -164,6 +164,47 @@ php packages/core/tests/PortableSchemaTest.php
 
 The smoke test checks all dialect compilers without needing database servers and runs live SQLite operations when pdo_sqlite is available. Live integration tests against other servers are still needed before claiming full application portability.
 
+### Raw SQL and transactions
+
+Both the Core database manager and its PDO adapter implement the additive
+`Tihloh\\Prefab\\ExtendedDatabaseInterface`. Existing implementations of
+`DatabaseInterface` are not required to add methods.
+
+```php
+$user = $db->selectOne('SELECT * FROM users WHERE id = ?', [$id]); // array or null
+$points = $db->scalar('SELECT points FROM devices WHERE id = ?', [$id]);
+$count = $db->affectingStatement('UPDATE devices SET points = points + ? WHERE id = ?', [10, $id]);
+$active = $db->inTransaction();
+```
+
+`scalar()` returns false for no row and preserves SQL NULL, zero and empty strings.
+`statement()` still returns bool; `affectingStatement()` returns the driver's
+affected-row count (including zero on success) and throws on failure. Matched
+versus changed rows depend on PDO driver options. Do not use row counts for SELECT.
+The manager also accepts an optional named connection for these operations.
+
+```php
+$db->transaction(function ($db) {
+    $db->affectingStatement('UPDATE devices SET points = points - ? WHERE id = ?', [10, 1]);
+    $db->transaction(function ($db) {
+        $db->affectingStatement('UPDATE devices SET points = points + ? WHERE id = ?', [10, 2]);
+    });
+}, attempts: 2);
+```
+
+Transactions check begin, commit and rollback results. Nested transactions on the
+same PDO use savepoints for MySQL/MariaDB, PostgreSQL, SQLite and SQL Server
+(including dblib); the inner scope does not commit the outer transaction.
+If a savepoint rollback fails, Core attempts to abort the entire transaction.
+Unsupported drivers reject nesting. Do not issue transaction-control or implicit-commit
+DDL inside callbacks. Use the same connection for all operations in a transaction.
+Retries default to one attempt; opt in only for repeatable, database-only outer
+callbacks. Only SQLSTATE 40001/40P01 callback errors are retried after rollback;
+commit failures and nested callbacks are never retried independently. Do not
+send mail, call remote APIs or perform other irreversible work inside retried callbacks.
+
+Run `php tests/database_api.php` after Composer install with PDO SQLite enabled.
+
 ## Session
 
 ```php

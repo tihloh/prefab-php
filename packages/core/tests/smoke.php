@@ -100,4 +100,6 @@ assert(val(1234567.5)->format('currency', ['currency' => 'PHP']) === '₱1,234,5
 assert(val(0.125)->format('percent', ['decimals' => 1]) === '12.5%');
 assert(val('2026-09-02 18:30:00')->format('date') === '2026-09-02');
 
+require __DIR__ . '/database_api.php';
+
 echo "Prefab Core smoke OK\n";

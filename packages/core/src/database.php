@@ -3,7 +3,8 @@
 namespace Tihloh\Prefab;
 
 use PDO;
-use Throwable;
+use Tihloh\Prefab\Core\Database\SqlExecutor;
+use Tihloh\Prefab\Core\Database\TransactionRunner;
 
 if (!interface_exists(DatabaseInterface::class, false)) {
     interface DatabaseInterface
@@ -17,14 +18,42 @@ if (!interface_exists(DatabaseInterface::class, false)) {
     }
 }
 
+// Additive contract: existing third-party DatabaseInterface implementations remain valid.
+if (!interface_exists(ExtendedDatabaseInterface::class, false)) {
+    interface ExtendedDatabaseInterface extends DatabaseInterface
+    {
+        public function selectOne(string $sql, array $bindings = []): ?array;
+        public function scalar(string $sql, array $bindings = []): mixed;
+        public function affectingStatement(string $sql, array $bindings = []): int;
+        public function inTransaction(): bool;
+    }
+}
+
 if (!class_exists(PdoDatabaseAdapter::class, false)) {
-    final class PdoDatabaseAdapter implements DatabaseInterface
+    final class PdoDatabaseAdapter implements ExtendedDatabaseInterface
     {
         private string $ownerModule;
 
-        public function __construct(private PDO $connection, ?string $ownerModule = null)
+        /** @var PDO|\Closure */
+        private PDO|\Closure $connection;
+
+        public function __construct(PDO|\Closure $connection, ?string $ownerModule = null)
         {
+            $this->connection = $connection;
             $this->ownerModule = $ownerModule ?? $this->detectOwnerModule();
+        }
+
+        private function connection(): PDO
+        {
+            if ($this->connection instanceof PDO) {
+                return $this->connection;
+            }
+            $pdo = ($this->connection)();
+            if (!$pdo instanceof PDO) {
+                throw new \RuntimeException('Database connection resolver must return a PDO instance.');
+            }
+            $this->connection = $pdo;
+            return $pdo;
         }
 
         public function select(string $sql, array $bindings = []): array
@@ -32,8 +61,7 @@ if (!class_exists(PdoDatabaseAdapter::class, false)) {
             $context = $this->sqlContext($sql, $bindings, 'select');
             return PrefabRuntime::traceCall('database', 'select', $context, function () use ($sql, $bindings): array {
                 PrefabRuntime::traceStep('database.sql', ['sql' => $sql]);
-                $statement = $this->connection->prepare($sql);
-                $statement->execute($bindings);
+                $statement = SqlExecutor::execute($this->connection(), $sql, $bindings);
                 $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
                 PrefabRuntime::traceStep('database.rows', ['rows' => count($rows)]);
                 return $rows;
@@ -45,42 +73,61 @@ if (!class_exists(PdoDatabaseAdapter::class, false)) {
             $context = $this->sqlContext($sql, $bindings);
             return PrefabRuntime::traceCall('database', $context['operation'], $context, function () use ($sql, $bindings): bool {
                 PrefabRuntime::traceStep('database.sql', ['sql' => $sql]);
-                $statement = $this->connection->prepare($sql);
+                $statement = $this->connection()->prepare($sql);
+                if ($statement === false) return false;
                 $ok = $statement->execute($bindings);
-                PrefabRuntime::traceStep('database.affected', ['rows' => $statement->rowCount()]);
+                if ($ok) PrefabRuntime::traceStep('database.affected', ['rows' => $statement->rowCount()]);
                 return $ok;
             });
         }
 
-        public function transaction(callable $callback): mixed
+        public function selectOne(string $sql, array $bindings = []): ?array
         {
-            return PrefabRuntime::traceCall('database', 'transaction', ['owner_module' => $this->ownerModule], function () use ($callback): mixed {
-                $this->connection->beginTransaction();
-                try {
-                    $result = $callback($this);
-                    $this->connection->commit();
-                    return $result;
-                } catch (Throwable $exception) {
-                    if ($this->connection->inTransaction()) $this->connection->rollBack();
-                    throw $exception;
-                }
+            return PrefabRuntime::traceCall('database', 'selectOne', $this->sqlContext($sql, $bindings, 'select'), fn (): ?array =>
+                SqlExecutor::one($this->connection(), $sql, $bindings));
+        }
+
+        public function scalar(string $sql, array $bindings = []): mixed
+        {
+            return PrefabRuntime::traceCall('database', 'scalar', $this->sqlContext($sql, $bindings, 'select'), fn (): mixed =>
+                SqlExecutor::scalar($this->connection(), $sql, $bindings));
+        }
+
+        public function affectingStatement(string $sql, array $bindings = []): int
+        {
+            $context = $this->sqlContext($sql, $bindings);
+            return PrefabRuntime::traceCall('database', 'affectingStatement', $context, function () use ($sql, $bindings): int {
+                $rows = SqlExecutor::execute($this->connection(), $sql, $bindings)->rowCount();
+                PrefabRuntime::traceStep('database.affected', ['rows' => $rows]);
+                return $rows;
             });
+        }
+
+        public function inTransaction(): bool
+        {
+            return $this->connection()->inTransaction();
+        }
+
+        public function transaction(callable $callback, int $attempts = 1): mixed
+        {
+            return PrefabRuntime::traceCall('database', 'transaction', ['owner_module' => $this->ownerModule], fn (): mixed =>
+                TransactionRunner::run($this->connection(), fn () => $callback($this), $attempts));
         }
 
         public function driver(): string
         {
-            $driver = strtolower((string)$this->connection->getAttribute(PDO::ATTR_DRIVER_NAME));
+            $driver = strtolower((string)$this->connection()->getAttribute(PDO::ATTR_DRIVER_NAME));
             return $driver === 'dblib' ? 'sqlsrv' : $driver;
         }
 
         public function lastInsertId(?string $name = null): string|false
         {
-            return $this->connection->lastInsertId($name);
+            return $this->connection()->lastInsertId($name);
         }
 
         public function pdo(): PDO
         {
-            return $this->connection;
+            return $this->connection();
         }
 
         private function sqlContext(string $sql, array $bindings, ?string $operation = null): array

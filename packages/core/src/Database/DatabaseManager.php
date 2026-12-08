@@ -8,8 +8,7 @@ use InvalidArgumentException;
 use PDO;
 use PDOException;
 use RuntimeException;
-use Throwable;
-use Tihloh\Prefab\DatabaseInterface;
+use Tihloh\Prefab\ExtendedDatabaseInterface;
 use Tihloh\Prefab\PdoDatabaseAdapter;
 use Tihloh\Prefab\PrefabConfig;
 use Tihloh\Prefab\PrefabRuntime;
@@ -21,7 +20,7 @@ use Tihloh\Prefab\PrefabRuntime;
  * transactions and a lightweight query builder. Feature/business database
  * behavior belongs outside Core.
  */
-final class DatabaseManager implements DatabaseInterface
+final class DatabaseManager implements ExtendedDatabaseInterface
 {
     /** @var array<string, PDO> */
     private array $connections = [];
@@ -71,30 +70,29 @@ final class DatabaseManager implements DatabaseInterface
             $this->definitions[$this->defaultConnection] = $database['value'];
         }
 
-        foreach ($this->definitions as $name => $definition) {
-            $this->connections[$name] ??= $this->createConnection($name, $definition);
+        // Register connection capabilities without opening a socket to the database.
+        // Modules can continue resolving the same adapters; PDO is created on first use.
+        $names = $this->names();
+        if ($names !== [] && !in_array($this->defaultConnection, $names, true)) {
+            $this->defaultConnection = $names[0];
         }
 
-        if ($this->connections !== [] && !isset($this->connections[$this->defaultConnection])) {
-            $this->defaultConnection = (string) array_key_first($this->connections);
-        }
-
-        if ($this->connections === []) {
+        if ($names === []) {
             return;
         }
 
         PrefabRuntime::provide('database', $this, 'prefab-core', meta: [
             'connection' => $this->defaultConnection,
-            'driver' => $this->driver(),
+            'driver' => $this->configuredDriver($this->defaultConnection),
         ]);
         PrefabRuntime::provide('database_manager', $this, 'prefab-core');
 
-        foreach ($this->connections as $name => $connection) {
+        foreach ($names as $name) {
             PrefabRuntime::provide(
                 'database.connection.' . $name,
-                new PdoDatabaseAdapter($connection, 'database'),
+                new PdoDatabaseAdapter(fn(): PDO => $this->connection($name), 'database'),
                 'prefab-core',
-                meta: ['connection' => $name, 'driver' => $this->driver($name)],
+                meta: ['connection' => $name, 'driver' => $this->configuredDriver($name)],
             );
         }
     }
@@ -102,10 +100,13 @@ final class DatabaseManager implements DatabaseInterface
     public function connection(?string $name = null): PDO
     {
         $name ??= $this->defaultConnection;
-        if (!isset($this->connections[$name])) {
+        if (isset($this->connections[$name])) {
+            return $this->connections[$name];
+        }
+        if (!isset($this->definitions[$name])) {
             throw new RuntimeException("Database connection '{$name}' is not configured.");
         }
-        return $this->connections[$name];
+        return $this->connections[$name] = $this->createConnection($name, $this->definitions[$name]);
     }
 
     public function get(?string $name = null): PDO
@@ -131,13 +132,13 @@ final class DatabaseManager implements DatabaseInterface
 
     public function has(string $name): bool
     {
-        return isset($this->connections[$name]);
+        return isset($this->definitions[$name]) || isset($this->connections[$name]);
     }
 
     /** @return list<string> */
     public function names(): array
     {
-        return array_keys($this->connections);
+        return array_values(array_unique(array_merge(array_keys($this->definitions), array_keys($this->connections))));
     }
 
     public function table(string $table, ?string $connection = null): QueryBuilder
@@ -159,41 +160,45 @@ final class DatabaseManager implements DatabaseInterface
 
     public function select(string $sql, array $bindings = [], ?string $connection = null): array
     {
-        return PrefabRuntime::traceCall('database', 'select', [
-            'sql' => $sql,
-            'bindings' => $bindings,
-        ], function () use ($sql, $bindings, $connection): array {
-            $statement = $this->connection($connection)->prepare($sql);
-            $statement->execute($bindings);
-            return $statement->fetchAll(PDO::FETCH_ASSOC);
-        });
+        return PrefabRuntime::traceCall('database', 'select', ['sql' => $sql, 'bindings' => $bindings], fn (): array =>
+            SqlExecutor::execute($this->connection($connection), $sql, $bindings)->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    public function selectOne(string $sql, array $bindings = [], ?string $connection = null): ?array
+    {
+        return PrefabRuntime::traceCall('database', 'selectOne', ['sql' => $sql, 'bindings' => $bindings], fn (): ?array =>
+            SqlExecutor::one($this->connection($connection), $sql, $bindings));
+    }
+
+    /** Return false for no row; preserve SQL NULL, zero and empty strings. */
+    public function scalar(string $sql, array $bindings = [], ?string $connection = null): mixed
+    {
+        return PrefabRuntime::traceCall('database', 'scalar', ['sql' => $sql, 'bindings' => $bindings], fn (): mixed =>
+            SqlExecutor::scalar($this->connection($connection), $sql, $bindings));
     }
 
     public function statement(string $sql, array $bindings = [], ?string $connection = null): bool
     {
-        return PrefabRuntime::traceCall('database', 'statement', [
-            'sql' => $sql,
-            'bindings' => $bindings,
-        ], function () use ($sql, $bindings, $connection): bool {
-            $statement = $this->connection($connection)->prepare($sql);
-            return $statement->execute($bindings);
-        });
+        return PrefabRuntime::traceCall('database', 'statement', ['sql' => $sql, 'bindings' => $bindings], fn (): bool =>
+            SqlExecutor::statement($this->connection($connection), $sql, $bindings));
     }
 
-    public function transaction(callable $callback, ?string $connection = null): mixed
+    /** Execute raw SQL once; return the driver's affected-row count. */
+    public function affectingStatement(string $sql, array $bindings = [], ?string $connection = null): int
+    {
+        return PrefabRuntime::traceCall('database', 'affectingStatement', ['sql' => $sql, 'bindings' => $bindings], fn (): int =>
+            SqlExecutor::execute($this->connection($connection), $sql, $bindings)->rowCount());
+    }
+
+    public function inTransaction(?string $connection = null): bool
+    {
+        return $this->connection($connection)->inTransaction();
+    }
+
+    public function transaction(callable $callback, ?string $connection = null, int $attempts = 1): mixed
     {
         $pdo = $this->connection($connection);
-        $pdo->beginTransaction();
-        try {
-            $result = $callback($this, $pdo);
-            $pdo->commit();
-            return $result;
-        } catch (Throwable $exception) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $exception;
-        }
+        return TransactionRunner::run($pdo, fn () => $callback($this, $pdo), $attempts);
     }
 
     public function lastInsertId(?string $name = null): string|false
@@ -208,20 +213,24 @@ final class DatabaseManager implements DatabaseInterface
 
     public function set(string $name, PDO|array $definition): self
     {
+        if (isset($this->connections[$name]) && $this->connections[$name]->inTransaction()) {
+            throw new RuntimeException('Cannot replace an active transaction connection.');
+        }
         $this->definitions[$name] = $definition;
-        $this->connections[$name] = $this->createConnection($name, $definition);
+        // Replacing a definition invalidates its cached PDO instance.
+        unset($this->connections[$name]);
 
         PrefabRuntime::provide(
             'database.connection.' . $name,
-            new PdoDatabaseAdapter($this->connections[$name], 'database'),
+            new PdoDatabaseAdapter(fn(): PDO => $this->connection($name), 'database'),
             'prefab-core',
-            meta: ['connection' => $name, 'driver' => $this->driver($name)],
+            meta: ['connection' => $name, 'driver' => $this->configuredDriver($name)],
         );
 
         if ($name === $this->defaultConnection) {
             PrefabRuntime::provide('database', $this, 'prefab-core', meta: [
                 'connection' => $name,
-                'driver' => $this->driver($name),
+                'driver' => $this->configuredDriver($name),
             ]);
         }
 
@@ -236,7 +245,7 @@ final class DatabaseManager implements DatabaseInterface
         $this->defaultConnection = $name;
         PrefabRuntime::provide('database', $this, 'prefab-core', meta: [
             'connection' => $name,
-            'driver' => $this->driver($name),
+            'driver' => $this->configuredDriver($name),
         ]);
         return $this;
     }
@@ -261,6 +270,27 @@ final class DatabaseManager implements DatabaseInterface
         return PrefabRuntime::explainData('database');
     }
 
+    /** Get a driver label for diagnostics without opening a new PDO connection. */
+    private function configuredDriver(string $name): string
+    {
+        if (isset($this->connections[$name])) {
+            return $this->driver($name);
+        }
+        $definition = $this->definitions[$name] ?? null;
+        if ($definition instanceof PDO) {
+            $driver = strtolower((string) $definition->getAttribute(PDO::ATTR_DRIVER_NAME));
+            return $driver === 'dblib' ? 'sqlsrv' : $driver;
+        }
+        if (is_array($definition)) {
+            $driver = strtolower((string) ($definition['driver'] ?? ''));
+            if ($driver === '' && isset($definition['dsn'])) {
+                $driver = strtolower((string) strstr((string) $definition['dsn'], ':', true));
+            }
+            return $driver === 'mariadb' ? 'mysql' : ($driver === 'dblib' ? 'sqlsrv' : $driver);
+        }
+        return '';
+    }
+
     /** @param PDO|array<string, mixed> $definition */
     private function createConnection(string $name, PDO|array $definition): PDO
     {
@@ -275,6 +305,7 @@ final class DatabaseManager implements DatabaseInterface
         $options += [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_PERSISTENT => false,
         ];
 
         return new PDO($dsn, $username, $password, $options);
