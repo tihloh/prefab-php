@@ -54,11 +54,16 @@ final class AIManager
         return $this->chat($messages);
     }
 
-    public function chat(array $messages, ?int $maxOutputTokens = null): Response
+    public function chat(array $messages, ?int $maxOutputTokens = null, array $tools = []): Response
     {
         return $this->provider->generate(new Request(
-            $this->model, $messages, $maxOutputTokens ?? $this->maxOutputTokens, $this->temperature
+            $this->model, $messages, $maxOutputTokens ?? $this->maxOutputTokens, $this->temperature, $tools
         ));
+    }
+
+    public function agent(string $name): Agent
+    {
+        return new Agent($this,$name);
     }
 
     public function conversation(?string $instructions = null): Conversation

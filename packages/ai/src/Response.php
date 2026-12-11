@@ -10,7 +10,8 @@ final class Response
         public readonly string $model,
         public readonly ?int $inputTokens = null,
         public readonly ?int $outputTokens = null,
-        public readonly ?string $finishReason = null
+        public readonly ?string $finishReason = null,
+        public readonly array $toolCalls = []
     ) {}
 
     public function text(): string

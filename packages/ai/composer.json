@@ -37,6 +37,6 @@
     }
   },
   "scripts": {
-    "test": "php tests/smoke.php"
+    "test": "@php tests/tools.php"
   }
 }
