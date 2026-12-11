@@ -6,7 +6,7 @@ final class TextChunker
 {
     public function __construct(private readonly int $maxWords=400,private readonly int $overlapWords=60)
     {
-        if($maxWords<1||$maxWords>2000||$overlapWords<0||$overlapWords>=$maxWords) throw new InvalidArgumentException('Invalid text chunk size or overlap.');
+        if($maxWords<1||$maxWords>1000||$overlapWords<0||$overlapWords>=$maxWords) throw new InvalidArgumentException('Invalid text chunk size or overlap.');
     }
     /** @return list<string> */
     public function chunk(string $text): array
@@ -18,9 +18,9 @@ final class TextChunker
         if(!is_array($words)||$words===[]) return [];
         $tokens=[];
         foreach($words as $word){
-            if(strlen($word)>128){
+            if(strlen($word)>32){
                 $matches=[];
-                if(preg_match_all('/.{1,16}/us',$word,$matches)===false) throw new InvalidArgumentException('Unable to split source text.');
+                if(preg_match_all('/.{1,8}/us',$word,$matches)===false) throw new InvalidArgumentException('Unable to split source text.');
                 foreach($matches[0] as $segment) $tokens[]=$segment;
             }else $tokens[]=$word;
         }
