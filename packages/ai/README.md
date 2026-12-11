@@ -4,7 +4,7 @@ Framework-independent AI text generation and image understanding for PHP, using 
 
 ## Status
 
-Initial development package in the Prefab monorepo. The distribution mirror has been created but is empty; publication and Packagist release are pending. Supported adapters: OpenAI Chat Completions, native Ollama (local and direct cloud), and compatible Chat Completions endpoints using max_tokens. Text generation, request-local conversations, bounded tool calling and validated image inputs are implemented. Streaming, native Gemini, embeddings, structured schema enforcement, persistent history and automatic fallback are not implemented yet. Image inputs are supported by OpenAI-compatible Chat Completions and Ollama's native chat API; compatible endpoints must implement the OpenAI image_url data-URL format. Vision capability depends on the selected model.
+Initial development package in the Prefab monorepo. The distribution mirror has been created but is empty; publication and Packagist release are pending. Supported adapters: OpenAI Chat Completions, native Ollama (local and direct cloud), and compatible Chat Completions endpoints using max_tokens. Text generation, request-local conversations, bounded tool calling, validated image inputs and provider-neutral embeddings are implemented. Streaming, native Gemini, structured schema enforcement, persistent history and automatic fallback are not implemented yet. Image inputs are supported by OpenAI-compatible Chat Completions and Ollama's native chat API; compatible endpoints must implement the OpenAI image_url data-URL format. Vision capability depends on the selected model.
 
 ## Install during development
 
@@ -47,14 +47,32 @@ Images are sent as provider-native base64 data (OpenAI-compatible image_url data
 
 ## Provider configuration
 
-| provider | Default endpoint | Credentials |
+| provider | Chat endpoint | Embedding endpoint |
 | --- | --- | --- |
-| openai | https://api.openai.com/v1/chat/completions | Required |
-| ollama | http://127.0.0.1:11434/api/chat | None for local Ollama |
-| ollama-cloud | https://ollama.com/api/chat | Required |
-| compatible | Explicit complete endpoint | Provider-dependent |
+| openai | https://api.openai.com/v1/chat/completions | https://api.openai.com/v1/embeddings |
+| ollama | http://127.0.0.1:11434/api/chat | http://127.0.0.1:11434/api/embed |
+| ollama-cloud | https://ollama.com/api/chat | https://ollama.com/api/embed |
+| compatible | Explicit complete URL | Explicit complete URL |
 
 Set endpoint in trusted server configuration for a custom endpoint; never pass a customer-supplied URL, credential or model. HTTP outside loopback requires explicit allow_http=true, and credentials always require HTTPS. No automatic redirects, retries or provider fallback. Set timeout and connect_timeout (seconds); avoid setting temperature for models which do not support it.
+
+## Embeddings
+
+Configure a separate embedding model. Chat and embedding models do not need to be the same:
+
+~~~php
+$ai = new AIManager([
+    'provider' => 'openai',
+    'api_key' => getenv('OPENAI_API_KEY'),
+    'model' => 'gpt-4.1-mini',
+    'embedding_model' => 'text-embedding-3-small',
+]);
+
+$embedded = $ai->embed(['First passage to index.', 'Second passage to index.']);
+$vector = $embedded->vectors[0];
+~~~
+
+OpenAI uses the /v1/embeddings endpoint and returns vectors in input order. Ollama uses the current /api/embed endpoint with batched input and truncate=false. Compatible providers must expose the OpenAI embeddings response format and have an explicit embedding_endpoint configured. embedding_provider, embedding_api_key, embedding_endpoint and embedding_dimensions can override the chat provider settings. Keep the embedding model consistent for document indexing and query embedding.
 
 ## Conversation and agents
 

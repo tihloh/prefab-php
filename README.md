@@ -30,6 +30,7 @@ Already have users? Add Users and map your existing table.
 Need permissions?   Add Permissions.
 Need audit logs?    Add Logs.
 Need background work? Add Background.
+Need AI generation, image analysis, embeddings or RAG? Add AI.
 Need request throttling? Add Rate Limiter.
 ```
 

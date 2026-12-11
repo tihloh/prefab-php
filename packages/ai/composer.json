@@ -1,23 +1,20 @@
 {
   "name": "tihloh/prefab-ai",
-  "description": "Framework-independent AI generation, image understanding, provider adapters and conversation context for Prefab PHP.",
+  "description": "Framework-independent AI generation, image understanding, embeddings, agents and retrieval-augmented knowledge for Prefab PHP.",
   "type": "library",
   "license": "MIT",
-  "keywords": ["php", "prefab", "ai", "llm", "vision", "openai", "ollama", "modular"],
+  "keywords": ["php", "prefab", "ai", "llm", "vision", "embeddings", "rag", "openai", "ollama", "modular"],
   "homepage": "https://github.com/tihloh/prefab-php",
   "authors": [{"name": "Christian Bustamante"}],
-  "support": {
-    "issues": "https://github.com/tihloh/prefab-php/issues",
-    "source": "https://github.com/tihloh/prefab-php"
-  },
+  "support": {"issues": "https://github.com/tihloh/prefab-php/issues","source": "https://github.com/tihloh/prefab-php"},
   "require": {"php": ">=8.1"},
   "suggest": {
     "ext-curl": "Required by the default HTTP transport.",
     "ext-fileinfo": "Required to validate image uploads.",
-    "tihloh/prefab-core": "Optional environment configuration and application infrastructure.",
-    "tihloh/prefab-background": "Optional application-managed background execution.",
-    "tihloh/prefab-logs": "Optional application-managed usage and activity logging."
+    "ext-pdo": "Required only when using the PDO-backed knowledge store.",
+    "tihloh/prefab-core": "Optional connection management when using the PDO-backed knowledge store.",
+    "tihloh/prefab-files": "Optional source-document storage integration."
   },
   "autoload": {"psr-4": {"Tihloh\\Prefab\\AI\\": "src/"}},
-  "scripts": {"test": "@php tests/tools.php && @php tests/images.php"}
+  "scripts": {"test": "@php tests/tools.php && @php tests/images.php && @php tests/embeddings.php && @php tests/knowledge.php"}
 }
