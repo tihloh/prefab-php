@@ -18,10 +18,10 @@ final class TextChunker
         if(!is_array($words)||$words===[]) return [];
         $tokens=[];
         foreach($words as $word){
-            if(strlen($word)>8192){
-                $characters=preg_split('//u',$word,-1,PREG_SPLIT_NO_EMPTY);
-                if(!is_array($characters)) throw new InvalidArgumentException('Unable to split source text.');
-                array_push($tokens,...$characters);
+            if(strlen($word)>128){
+                $matches=[];
+                if(preg_match_all('/.{1,16}/us',$word,$matches)===false) throw new InvalidArgumentException('Unable to split source text.');
+                foreach($matches[0] as $segment) $tokens[]=$segment;
             }else $tokens[]=$word;
         }
         $words=$tokens;
