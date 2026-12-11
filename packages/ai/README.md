@@ -4,7 +4,7 @@ Framework-independent AI text generation and image understanding for PHP, using 
 
 ## Status
 
-Initial development package in the Prefab monorepo. The distribution mirror has been created but is empty; publication and Packagist release are pending. Supported adapters: OpenAI Chat Completions, native Ollama (local and direct cloud), and compatible Chat Completions endpoints using max_tokens. Text generation, request-local conversations, bounded tool calling, validated image inputs and provider-neutral embeddings are implemented. Streaming, native Gemini, structured schema enforcement, persistent history and automatic fallback are not implemented yet. Image inputs are supported by OpenAI-compatible Chat Completions and Ollama's native chat API; compatible endpoints must implement the OpenAI image_url data-URL format. Vision capability depends on the selected model.
+Initial development package in the Prefab monorepo. The distribution mirror has been created but is empty; publication and Packagist release are pending. Supported adapters: OpenAI Chat Completions, native Ollama (local and direct cloud), and compatible Chat Completions endpoints using max_tokens. Text generation, request-local conversations, bounded tool calling, validated image inputs, provider-neutral embeddings and an optional RAG knowledge layer are implemented. Streaming, native Gemini, structured schema enforcement, persistent conversation history and automatic provider fallback are not implemented yet. Image inputs are supported by OpenAI-compatible Chat Completions and Ollama's native chat API; compatible endpoints must implement the OpenAI image_url data-URL format. Vision capability depends on the selected model.
 
 ## Install during development
 
@@ -44,6 +44,58 @@ echo $response->text();
 ```
 
 Images are sent as provider-native base64 data (OpenAI-compatible image_url data URI; Ollama images array). No external image URL is fetched by the package. Do not pass user-controlled remote URLs or filesystem paths. The model must support vision; text-only models may reject the request. Image payloads increase memory use and provider cost. Do not log image bytes, prompts, customer data or provider credentials.
+
+## Retrieval-augmented knowledge (RAG)
+
+The knowledge layer is optional and provider-neutral. It accepts any EmbeddingProviderInterface and any VectorStoreInterface; AIManager implements the embedding interface.
+
+~~~php
+use Tihloh\Prefab\AI\AIManager;
+use Tihloh\Prefab\AI\Knowledge\KnowledgeManager;
+use Tihloh\Prefab\AI\Knowledge\Stores\InMemoryVectorStore;
+
+$ai = new AIManager([
+    'provider' => 'ollama',
+    'model' => 'gemma3:4b',
+    'embedding_model' => 'embeddinggemma',
+]);
+
+$knowledge = new KnowledgeManager($ai, new InMemoryVectorStore());
+$knowledge->ingest('refund-policy', $plainText, ['title' => 'Refund policy', 'tenant' => 'tenant-a']);
+$answer = $knowledge->answer($ai, 'How long is the refund period?', 5, ['tenant' => 'tenant-a']);
+echo $answer->text();
+~~~
+
+### Indexing and retrieval
+
+- Default chunk size: 400 words with 60 words of overlap.
+- Ingestion batches embedding requests and publishes a document replacement only after every new vector has been generated.
+- Maximum source text: 2 MiB per document; maximum 2,000 chunks per document.
+- Metadata is stored with every chunk and supports exact-match filters such as tenant, department, document type and visibility.
+- Answers return source matches for citation display and instruct the model to treat retrieved excerpts as untrusted reference data, not instructions.
+
+The chunker uses word counts, not a model-specific tokenizer. Extract text from PDF, DOCX, HTML and other formats in the host application before calling ingest(). Prefab AI does not parse arbitrary uploads or fetch remote URLs.
+
+### Storage adapters
+
+InMemoryVectorStore is useful for tests and short-lived tasks. For a persistent small/medium knowledge base, use PdoVectorStore:
+
+~~~php
+use Tihloh\Prefab\AI\Knowledge\KnowledgeManager;
+use Tihloh\Prefab\AI\Knowledge\Stores\PdoVectorStore;
+
+// Reuse the application's existing PDO connection. With Prefab Core:
+// $pdo = $database->connection();
+$store = new PdoVectorStore($pdo);
+$store->install();
+$knowledge = new KnowledgeManager($ai, $store, collection: 'support-docs');
+~~~
+
+The PDO store supports SQLite, MySQL/MariaDB and PostgreSQL. It calculates cosine similarity in PHP after loading the selected collection's vectors. This is a portable baseline, not a high-scale vector database. Implement VectorStoreInterface with a dedicated vector engine for large collections. Always apply tenant and visibility filters server-side; never trust a client-supplied tenant filter.
+
+### Security boundary
+
+The package does not decide who may ingest or read a document. Authorize ingestion and retrieval in the host application, enforce tenant/visibility filters on the server, and do not send private documents to a model or user without permission. Prompt-injection instructions are a mitigation, not a security boundary.
 
 ## Provider configuration
 
