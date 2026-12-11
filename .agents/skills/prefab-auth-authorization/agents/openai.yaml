@@ -1,0 +1,3 @@
+interface:
+  display_name: "Prefab Auth and Authorization"
+  short_description: "Prefab Auth and Authorization workflows and checks"
