@@ -1,0 +1,42 @@
+{
+  "name": "tihloh/prefab-ai",
+  "description": "Framework-independent AI generation, provider adapters and conversation context for Prefab PHP.",
+  "type": "library",
+  "license": "MIT",
+  "keywords": [
+    "php",
+    "prefab",
+    "ai",
+    "llm",
+    "openai",
+    "ollama",
+    "modular"
+  ],
+  "homepage": "https://github.com/tihloh/prefab-php",
+  "authors": [
+    {
+      "name": "Christian Bustamante"
+    }
+  ],
+  "support": {
+    "issues": "https://github.com/tihloh/prefab-php/issues",
+    "source": "https://github.com/tihloh/prefab-php"
+  },
+  "require": {
+    "php": ">=8.1"
+  },
+  "suggest": {
+    "ext-curl": "Required by the default HTTP transport.",
+    "tihloh/prefab-core": "Optional environment configuration and application infrastructure.",
+    "tihloh/prefab-background": "Optional application-managed background execution.",
+    "tihloh/prefab-logs": "Optional application-managed usage and activity logging."
+  },
+  "autoload": {
+    "psr-4": {
+      "Tihloh\\Prefab\\AI\\": "src/"
+    }
+  },
+  "scripts": {
+    "test": "php tests/smoke.php"
+  }
+}
