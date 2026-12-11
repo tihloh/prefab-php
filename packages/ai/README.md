@@ -69,6 +69,7 @@ echo $answer->text();
 ### Indexing and retrieval
 
 - Default chunk size: 400 words with 60 words of overlap.
+- Chunk size is configurable up to 1,000 word units; long unbroken and Unicode text is split into bounded segments.
 - Ingestion batches embedding requests and publishes a document replacement only after every new vector has been generated.
 - Maximum source text: 2 MiB per document; maximum 2,000 chunks per document.
 - Metadata is stored with every chunk and supports exact-match filters such as tenant, department, document type and visibility.
