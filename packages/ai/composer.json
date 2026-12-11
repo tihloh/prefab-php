@@ -16,5 +16,5 @@
     "tihloh/prefab-files": "Optional source-document storage integration."
   },
   "autoload": {"psr-4": {"Tihloh\\Prefab\\AI\\": "src/"}},
-  "scripts": {"test": "@php tests/tools.php && @php tests/images.php && @php tests/embeddings.php && @php tests/knowledge.php"}
+  "scripts": {"test": ["@php tests/tools.php", "@php tests/images.php", "@php tests/embeddings.php", "@php tests/knowledge.php"]}
 }
