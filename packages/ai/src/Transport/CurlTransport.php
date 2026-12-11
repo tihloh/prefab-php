@@ -18,7 +18,7 @@ final class CurlTransport implements TransportInterface
         }
     }
 
-    public function post(string $url, array $headers, array $payload): array
+    public function post(string $url, #[\SensitiveParameter] array $headers, #[\SensitiveParameter] array $payload): array
     {
         if (!function_exists('curl_init')) {
             throw new ProviderException('PHP cURL is required for the default AI transport.');
@@ -41,7 +41,7 @@ final class CurlTransport implements TransportInterface
         $response = '';
         $tooLarge = false;
         try {
-            curl_setopt_array($curl, [
+            $configured = curl_setopt_array($curl, [
                 CURLOPT_POST => true,
                 CURLOPT_POSTFIELDS => $body,
                 CURLOPT_HTTPHEADER => $headerLines,
@@ -60,6 +60,9 @@ final class CurlTransport implements TransportInterface
                     return strlen($chunk);
                 },
             ]);
+            if (!$configured) {
+                throw new ProviderException('Unable to configure AI transport.');
+            }
             $ok = curl_exec($curl);
             $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         } finally {

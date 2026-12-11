@@ -50,7 +50,7 @@ Conversation state is request-local. Use chat($messages) to send authorized hist
 
 ## Extending and integrating
 
-Implement Contracts/ProviderInterface::generate(Request): Response or inject Contracts/TransportInterface to test or replace HTTP. The default cURL transport bounds request size, response size, connection and total request time, verifies TLS, and does not follow redirects or expose provider response bodies in errors. ProviderException exposes HTTP status and retryable guidance, but the application decides whether and when to retry. Application logs must redact keys, prompts and customer records. Do not dump provider objects.
+Implement Contracts/ProviderInterface::generate(Request): Response or inject Contracts/TransportInterface to test or replace HTTP. The default cURL transport bounds request size, response size, connection and total request time, verifies TLS, and does not follow redirects or expose provider response bodies in errors. ProviderException exposes HTTP status and retryable guidance, but the application decides whether and when to retry. Application logs must redact keys, prompts and customer records. Disable exception argument logging in production (zend.exception_ignore_args=1), particularly on PHP 8.1. PHP 8.2+ additionally redacts sensitive annotated arguments. Do not dump provider objects.
 
 Prefab Background can optionally dispatch AI work through a registered application handler; no worker is started by this package. Use Prefab Files/Image for attachments, and application-specific permissions for future tools. Never give generated text unrestricted database/command access. For PortalX, keep verified identity, conversation ownership, admin takeover, attachments, and all voucher/points/payment rules in PortalX. No automatic messages or external requests are issued merely by installing the package.
 
@@ -60,6 +60,6 @@ Prefab Background can optionally dispatch AI work through a registered applicati
 php tests/smoke.php
 ```
 
-Fixture tests cover request mapping, usage, history, failed turns and validation without provider access. Live calls require a separately configured provider and may incur charges.
+Fixture tests are provided for request mapping, usage, history, failed turns and validation without provider access. Initial source review completed; local PHP execution against the exact repository files was blocked by unavailable GitHub network access. Run the smoke test and PHP lint before release. Live calls require a separately configured provider and may incur charges.
 
 Provider reference: https://developers.openai.com/api/reference/resources/chat ; https://docs.ollama.com/api/chat ; https://docs.ollama.com/api/authentication

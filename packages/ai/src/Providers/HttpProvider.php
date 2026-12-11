@@ -13,7 +13,7 @@ abstract class HttpProvider implements ProviderInterface
 
     public function __construct(
         string $endpoint,
-        string $apiKey,
+        #[\SensitiveParameter] string $apiKey,
         private readonly TransportInterface $transport,
         bool $allowHttp = false
     ) {

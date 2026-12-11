@@ -17,7 +17,7 @@ final class AIManager
     private readonly ?float $temperature;
 
     /** Configure from trusted application settings only, never request input. */
-    public function __construct(array $config, ?ProviderInterface $provider = null, ?TransportInterface $transport = null)
+    public function __construct(#[\SensitiveParameter] array $config, ?ProviderInterface $provider = null, ?TransportInterface $transport = null)
     {
         $this->model = $config['model'] ?? '';
         $this->maxOutputTokens = $config['max_output_tokens'] ?? 1024;
