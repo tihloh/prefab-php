@@ -12,8 +12,8 @@ Add a Composer path repository pointing at this monorepo's packages/ai directory
 
 ## Text usage
 
-\`\`\`php
-use Tihloh\\Prefab\\AI\\AIManager;
+```php
+use Tihloh\Prefab\AI\AIManager;
 
 $ai = new AIManager([
     'provider' => 'ollama',
@@ -23,15 +23,15 @@ $ai = new AIManager([
 ]);
 
 echo $ai->ask('Summarize this text.')->text();
-\`\`\`
+```
 
 ## Image understanding
 
 Create image inputs from a trusted local upload path or already-read bytes. The module validates the actual MIME type and accepts JPEG, PNG and WebP only. Each image is limited to 10 MiB; each request accepts at most four images and 20 MiB total image bytes. The caller remains responsible for upload authorization, storage, malware policy, and image resizing/compression.
 
-\`\`\`php
-use Tihloh\\Prefab\\AI\\AIManager;
-use Tihloh\\Prefab\\AI\\Image;
+```php
+use Tihloh\Prefab\AI\AIManager;
+use Tihloh\Prefab\AI\Image;
 
 $image = Image::fromFile($trustedUploadedFilePath);
 $response = $ai->askWithImages(
@@ -41,7 +41,7 @@ $response = $ai->askWithImages(
 );
 
 echo $response->text();
-\`\`\`
+```
 
 Images are sent as provider-native base64 data (OpenAI-compatible image_url data URI; Ollama images array). No external image URL is fetched by the package. Do not pass user-controlled remote URLs or filesystem paths. The model must support vision; text-only models may reject the request. Image payloads increase memory use and provider cost. Do not log image bytes, prompts, customer data or provider credentials.
 
@@ -62,4 +62,4 @@ Conversation state is request-local. Use chat($messages) to send authorized hist
 
 ## Tests
 
-Run php tests/tools.php and php tests/images.php. Fixture tests require no provider credentials or network. Live provider calls require separately configured credentials and may incur charges. PHP 8.4.24 CLI was the last recorded verified runtime; run both suites on PHP 8.1+ before release.
+Run php tests/tools.php and php tests/images.php. Fixture tests require no provider credentials or network. Live provider calls require separately configured credentials and may incur charges. PHP 8.4.24 was the last recorded verified runtime; run both suites on PHP 8.1+ before release.
