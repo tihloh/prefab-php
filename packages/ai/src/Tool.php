@@ -45,7 +45,7 @@ final class Tool
         ]];
     }
 
-    /** Validate and authorize without running the handler. */
+    /** Validate the requested arguments without running the handler. */
     public function validate(ToolCall $call): void
     {
         $args = $call->arguments;

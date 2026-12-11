@@ -100,7 +100,7 @@ Whenever a new official module is added:
 3. add the module to the split workflow matrix;
 4. add its Packagist package after the first successful split.
 
-**Pending new module:** `packages/ai` (`tihloh/prefab-ai`) is under development. Create and authorize its distribution repository before adding it to the package-split matrix or releasing it. Do not publish a version until tests and release checks pass.
+**Pending new module:** `packages/ai` (`tihloh/prefab-ai`) is under development. The distribution repository `tihloh/prefab-ai` exists but is empty. Verify the existing split credential has access before adding `ai` to the matrix and publishing. Do not publish a version until tests and release checks pass.
 
 ## Before a release
 

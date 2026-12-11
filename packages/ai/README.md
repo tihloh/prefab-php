@@ -4,7 +4,7 @@ Framework-independent AI text generation for PHP, using a common request/respons
 
 ## Status
 
-Initial development package in the Prefab monorepo. Distribution mirror and Packagist release are pending. Supported adapters: OpenAI Chat Completions, native Ollama (local and direct cloud), and compatible Chat Completions endpoints using max_tokens. Provider and model capability differences are not silently ignored. Streaming, images, native Gemini, embeddings, structured schema enforcement, persistent history and automatic fallback are not implemented yet.
+Initial development package in the Prefab monorepo. The distribution mirror has been created but is empty; publication and Packagist release are pending. Supported adapters: OpenAI Chat Completions, native Ollama (local and direct cloud), and compatible Chat Completions endpoints using max_tokens. Provider and model capability differences are not silently ignored. Streaming, images, native Gemini, embeddings, structured schema enforcement, persistent history and automatic fallback are not implemented yet.
 
 ## Install during development
 
@@ -81,10 +81,9 @@ Prefab Background can optionally dispatch AI work through a registered applicati
 ## Tests
 
 ```bash
-php tests/smoke.php
-php tests/tools.php
+php tests/tools.php # includes smoke.php
 ```
 
-Fixture tests are provided for request mapping, usage, history, failed turns and validation without provider access. Initial source review completed; local PHP execution against the exact repository files was blocked by unavailable GitHub network access. Run the smoke test and PHP lint before release. Live calls require a separately configured provider and may incur charges.
+Fixture tests are provided for request mapping, usage, history, failed turns and validation without provider access. PHP 8.4.24 CLI lint and both fixture suites passed on 2026-12-11 using source/test files verified against Git blob hashes, including duplicate-call rejection, batch validation and zero-argument schemas. Live provider credentials, PHP 8.1 runtime and release pipeline remain unverified. Run both suites again before release. Live calls require a separately configured provider and may incur charges.
 
 Provider reference: https://developers.openai.com/api/reference/resources/chat ; https://docs.ollama.com/api/chat ; https://docs.ollama.com/api/authentication
