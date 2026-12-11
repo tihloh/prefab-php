@@ -16,10 +16,12 @@ final class KnowledgeManager
         private readonly VectorStoreInterface $store,
         ?TextChunker $chunker=null,
         private readonly string $collection='default',
-        private readonly int $batchSize=32
+        private readonly int $batchSize=32,
+        private readonly float $minimumScore=0.0
     ) {
         if(trim($collection)===''||strlen($collection)>120||preg_match('/[\x00-\x1f\x7f]/',$collection)) throw new InvalidArgumentException('Invalid knowledge collection.');
         if($batchSize<1||$batchSize>128) throw new InvalidArgumentException('Embedding batch size must be between 1 and 128.');
+        if(!is_finite($minimumScore)||$minimumScore < -1.0||$minimumScore > 1.0) throw new InvalidArgumentException('Minimum similarity must be between -1 and 1.');
         $this->chunker=$chunker??new TextChunker();
     }
     /** Index or atomically replace one text document. Returns the number of stored chunks. */
@@ -59,7 +61,8 @@ final class KnowledgeManager
         self::validateFilters($filters);
         $response=$this->embeddings->embed([$query]);
         if(count($response->vectors)!==1) throw new \RuntimeException('Embedding provider returned an invalid query vector.');
-        return $this->store->search($this->collection,$response->model,$response->vectors[0],$limit,$filters);
+        $matches=$this->store->search($this->collection,$response->model,$response->vectors[0],$limit,$filters);
+        return array_values(array_filter($matches,fn(KnowledgeSearchResult $match): bool=>$match->score>$this->minimumScore));
     }
     public function answer(AIManager $ai,string $question,int $limit=5,array $filters=[],?string $instructions=null): KnowledgeAnswer
     {

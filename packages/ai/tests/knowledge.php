@@ -33,6 +33,8 @@ check(count($parts)>=2,'chunker splits long text');
 check(count(explode(' ',$parts[0]))<=8,'chunker respects maximum word count');
 check(str_starts_with($parts[1],'seven eight.'),'chunker retains configured overlap');
 rejects(fn()=>new TextChunker(5,5),InvalidArgumentException::class);
+$cjkChunks=(new TextChunker(100,10))->chunk(str_repeat('界',5000));
+check(count($cjkChunks)>1&&max(array_map('strlen',$cjkChunks))<8192,'long unspaced Unicode text is safely split');
 rejects(fn()=>$chunker->chunk("\xFF"),InvalidArgumentException::class);
 
 $embeddings=new KnowledgeEmbeddingFixture();
@@ -46,19 +48,20 @@ $knowledge->ingest('device-guide','Pair the device with the customer account bef
 $knowledge->ingest('private-policy','Refund requests for this tenant are handled by the finance team.',
     ['title'=>'Private policy','department'=>'finance','tenant'=>'tenant-b']);
 $results=$knowledge->search('refund request',5,['tenant'=>'tenant-a']);
-check(count($results)===2&&$results[0]->chunk->documentId==='refund-policy','semantic ranking and exact metadata filter');
-check($results[0]->score>=$results[1]->score,'similarity scores sorted descending');
+check(count($results)===1&&$results[0]->chunk->documentId==='refund-policy','semantic ranking, minimum similarity and exact metadata filter');
+check($results[0]->score>0.0,'positive similarity is retained');
 check(count($knowledge->search('refund request',5,['tenant'=>'tenant-b']))===1,'tenant metadata filter');
-check(count($knowledge->search('device pair',5))===3,'all collection documents are searchable');
+check(count($knowledge->search('device pair',5))===1,'unrelated zero-similarity documents are excluded');
 $knowledge->ingest('refund-policy','Refund requests are now accepted within 30 days.',['title'=>'Updated refund policy','department'=>'support','tenant'=>'tenant-a']);
 $updated=$knowledge->search('refund request',5,['tenant'=>'tenant-a']);
 $refund=array_values(array_filter($updated,static fn($r)=>$r->chunk->documentId==='refund-policy'))[0]??null;
 check($refund!==null&&str_contains($refund->chunk->content,'30 days'),'re-ingestion replaces old document chunks');
 check($knowledge->remove('device-guide')===1,'document removal');
-check(count($knowledge->search('device pair',5))===2,'removed document no longer appears');
+check($knowledge->search('device pair',5)===[],'removed document no longer appears');
 rejects(fn()=>$knowledge->ingest('bad','',[]),InvalidArgumentException::class);
 rejects(fn()=>$knowledge->search('query',0),InvalidArgumentException::class);
 rejects(fn()=>$knowledge->search('query',5,['tenant'=>['bad']]),InvalidArgumentException::class);
+rejects(fn()=>new KnowledgeManager($embeddings,$store,minimumScore:1.1),InvalidArgumentException::class);
 
 $chatTransport=new FixtureTransport();
 $chatTransport->reply=['choices'=>[['message'=>['content'=>'The refund period is 30 days [1].'],'finish_reason'=>'stop']],

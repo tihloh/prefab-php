@@ -73,6 +73,7 @@ echo $answer->text();
 - Maximum source text: 2 MiB per document; maximum 2,000 chunks per document.
 - Metadata is stored with every chunk and supports exact-match filters such as tenant, department, document type and visibility.
 - Answers return source matches for citation display and instruct the model to treat retrieved excerpts as untrusted reference data, not instructions.
+- Similarity scores at or below the configured minimum are excluded; the default minimum is 0.0. Configure the threshold for the selected embedding model and corpus.
 
 The chunker uses word counts, not a model-specific tokenizer. Extract text from PDF, DOCX, HTML and other formats in the host application before calling ingest(). Prefab AI does not parse arbitrary uploads or fetch remote URLs.
 
