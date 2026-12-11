@@ -31,6 +31,9 @@ Current packages are organized like this:
 | Immediate bounded background execution | `prefab-background` |
 | Email/external messages | `prefab-messaging` |
 | Internal user notifications | `prefab-notifications` |
+| AI text/image, embeddings, agents and RAG knowledge (development) | `prefab-ai` |
+
+`prefab-ai` is currently developed in this monorepo. Its standalone package split and Packagist publication are pending; see [the AI package guide](../packages/ai/README.md) for current capabilities and development setup.
 
 The old standalone `prefab-database` package has been retired. Database infrastructure now lives in `prefab-core`.
 
@@ -243,3 +246,4 @@ $info = PrefabRuntime::inspect();
 - [Background](../packages/background/README.md)
 - [Messaging](../packages/messaging/README.md)
 - [Notifications](../packages/notifications/README.md)
+- [AI — development module](../packages/ai/README.md)
