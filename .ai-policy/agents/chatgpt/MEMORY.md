@@ -1,0 +1,16 @@
+# ChatGPT — Prefab PHP project memory
+
+Owner: `chatgpt`.
+Scope: ChatGPT's own project-specific working memory for `tihloh/prefab-php`.
+
+## Current state
+
+- 2026-12-14 — Project memory initialized on accepted branch `main`; development-thread sync is enabled in `config.yaml`.
+- Shared project facts and the approved roadmap live in [shared memory](../../shared/MEMORY.md).
+- Read the [ChatGPT topic index](topics/INDEX.md) and only the relevant topic/chunk.
+- Other agents may read this namespace when relevant, but only ChatGPT writes here by default.
+
+## Current task pointers
+
+- [Development notes](topics/development.md) — source-of-truth, Prefab AI audit, planned Chat module and release safety.
+- [Global ChatGPT memory](https://github.com/tihloh/ai-policy/blob/main/agents/chatgpt/MEMORY.md) contains cross-project preferences and project pointers; keep Prefab-specific details here.

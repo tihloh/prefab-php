@@ -496,9 +496,11 @@ Delivery failure            → documented result/exception
 
 Prefab libraries should not unexpectedly `die()` or `exit()` for ordinary library failures. The host application decides whether an error becomes HTML, JSON, a redirect, a log entry or something else.
 
-## Agent skills for Prefab development
+## Agent skills and AI-assisted development
 
 Use the optional [Prefab PHP agent skills](docs/agent-skills.md) to guide AI-assisted development of websites using Prefab modules. Skills are available for Agent Skills-compatible clients and do not change application runtime dependencies.
+
+This repository also uses development-only, GitHub-backed project memory under [`.ai-policy/`](.ai-policy/README.md). Agents should begin with [`AGENTS.md`](AGENTS.md) and the project [AI instructions](.ai-policy/INSTRUCTIONS.md). Project memory is public with this repository; never store credentials, private deployment details or sensitive data. Synchronization is best-effort during active software-development threads only—not background capture.
 
 ## Documentation paths
 

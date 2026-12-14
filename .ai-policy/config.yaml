@@ -1,0 +1,47 @@
+version: 1
+scope: project
+project_id: prefab-php
+repository: tihloh/prefab-php
+memory_directory: .ai-policy/
+agents:
+  - id: chatgpt
+    memory: agents/chatgpt/MEMORY.md
+  - id: claude
+    memory: agents/claude/MEMORY.md
+  - id: gemini
+    memory: agents/gemini/MEMORY.md
+memory_storage:
+  policy_file: MEMORY-SIZE.md
+  encoding: utf-8
+  index_max_bytes: 4096
+  chunk_rollover_bytes: 6144
+  chunk_max_bytes: 8192
+  chunk_path_pattern: chunks/memory-NNNN.md
+  retrieval: index_first_selective
+memory_sync:
+  enabled: true
+  scope: development_project_threads_only
+  policy_file: SYNC.md
+  general_repo: tihloh/ai-policy
+  mode: best_effort_checkpoints
+  project_sync_requires_enabled_flag: true
+  general_writes_only_for_cross_project_knowledge: true
+permissions:
+  read_other_agent_memory: authorized_on_demand
+  write_own_agent_memory: allowed
+  write_other_agent_memory: explicit_scoped_authorization_only
+  write_shared_memory: authorized_review_only
+  sensitive_credentials: forbidden
+topic_memory:
+  enabled: true
+  policy_file: TOPICS.md
+  index_path_pattern: agents/<agent-id>/topics/INDEX.md
+  topic_summary_path_pattern: agents/<agent-id>/topics/<topic>.md
+  topic_chunk_path_pattern: agents/<agent-id>/topics/<topic>/chunks/memory-NNNN.md
+  retrieval: semantic_topic_routing_then_selective_chunks
+  initial_topics_max: 2
+  initial_chunks_per_scope_max: 2
+  write_mode: deduplicate_then_append_with_sha_check
+  index_update: only_on_material_change
+  conflict_policy: refetch_reconcile_retry
+note: "Project memory is opt-in for development threads only; repository content is public and is not a GitHub access-control boundary."

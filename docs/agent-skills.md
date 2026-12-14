@@ -11,6 +11,12 @@ Use these optional, portable Agent Skills when developing a PHP application that
 | [prefab-application-services](../.agents/skills/prefab-application-services/SKILL.md) | Add audit logs, external email or SMS, internal notifications, background execution and request throttling to Prefab PHP websites; review cross-module integrations and operational reliability. |
 | [prefab-ai-development](../.agents/skills/prefab-ai-development/SKILL.md) | Integrate Prefab AI into PHP websites for chat, image understanding, embeddings, retrieval-augmented knowledge and bounded agent tool calling; check provider availability and implement safe application-owned persistence. |
 
+## Repository memory skill (separate from Prefab module skills)
+
+- [ai-policy](../.agents/skills/ai-policy/SKILL.md) is the optional memory interface for this repository. It reads and checkpoints the GitHub-backed project memory in [`.ai-policy/`](../.ai-policy/README.md) and the general policy in `tihloh/ai-policy`.
+- Claude-compatible repository discovery uses the byte-identical [`.claude/skills/ai-policy/SKILL.md`](../.claude/skills/ai-policy/SKILL.md) mirror.
+- This skill is not a Composer package, adds no runtime dependency, and creates no second memory store. Project sync is development-thread-only and requires `.ai-policy/config.yaml` to enable it on the accepted branch.
+
 ## Install or load
 
 - For clients that discover .agents/skills, copy the desired skill directories into the consuming project's .agents/skills directory or a supported user-level skills directory.
@@ -22,4 +28,4 @@ These skills are not automatically installed in consuming projects by Composer. 
 
 ## Maintenance
 
-Treat .agents/skills as canonical and keep .claude/skills mirrors byte-identical. Update skill guidance when module responsibilities change; avoid duplicating API reference documentation. Keep both SKILL.md and agents/openai.yaml in each directory. These skills do not store user or project memory, enable memory synchronization, or require a private policy repository.
+Treat .agents/skills as canonical and keep .claude/skills mirrors byte-identical. Update skill guidance when module responsibilities change; avoid duplicating API reference documentation. For Prefab module-development skills, keep both SKILL.md and agents/openai.yaml in each directory. The separate ai-policy skill is mirrored as SKILL.md only to match its upstream package. Prefab module-development skills do not store project memory; the ai-policy skill is the optional interface to the existing .ai-policy memory system.
