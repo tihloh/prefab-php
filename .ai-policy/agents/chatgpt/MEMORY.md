@@ -1,6 +1,6 @@
 # ChatGPT — Prefab PHP project memory
 
-Owner: `chatgpt`.
+Owner: `chatgpt` (all authorized ChatGPT accounts).
 Scope: ChatGPT's own project-specific working memory for `tihloh/prefab-php`.
 
 ## Current state
@@ -14,3 +14,5 @@ Scope: ChatGPT's own project-specific working memory for `tihloh/prefab-php`.
 
 - [Development notes](topics/development.md) — source-of-truth, Prefab AI audit, planned Chat module and release safety.
 - [Global ChatGPT memory](https://github.com/tihloh/ai-policy/blob/main/agents/chatgpt/MEMORY.md) contains cross-project preferences and project pointers; keep Prefab-specific details here.
+
+- **2026-12-14 — Initial Chat foundation committed:** `ff329daf217376a5d89eb9f31fbcf41f9cd7b729` adds `packages/chat` with manager, store contract, request-local fixture adapter, membership checks, message retry deduplication, read cursors, attachment references, docs and smoke tests. Persistent storage, transport, UI, AI integration, CI coverage and runtime verification remain pending. No mirror publishing.
