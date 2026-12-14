@@ -1,0 +1,21 @@
+{
+  "name": "tihloh/prefab-chat",
+  "description": "Framework-independent conversation and messaging domain for Prefab PHP.",
+  "type": "library",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.1"
+  },
+  "suggest": {
+    "tihloh/prefab-files": "Optional attachment storage.",
+    "tihloh/prefab-ai": "Optional host-managed AI replies."
+  },
+  "autoload": {
+    "psr-4": {
+      "Tihloh\\Prefab\\Chat\\": "src/"
+    }
+  },
+  "scripts": {
+    "test": "@php tests/smoke.php"
+  }
+}

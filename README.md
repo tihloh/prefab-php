@@ -338,6 +338,7 @@ Short code, but no hidden business policy.
 | Request throttling / quota enforcement | [Rate Limiter](https://github.com/tihloh/prefab-rate-limiter) | Independent fixed-window rate limits and retry headers |
 | Email/external communication | [Messaging](packages/messaging/README.md) | Outbound communication |
 | Internal bell/inbox notices | [Notifications](packages/notifications/README.md) | In-app notifications |
+| Conversation domain (development) | [Chat](packages/chat/README.md) | Participants, messages, read state and storage contracts |
 | AI text/image, embeddings, agents and RAG knowledge (development) | [AI](packages/ai/README.md) | Provider-independent generation, tool calling and retrieval-augmented answers |
 
 **Independent module:** [Prefab Rate Limiter](https://github.com/tihloh/prefab-rate-limiter) is maintained in its own repository rather than under `packages/` in this monorepo. Its initial implementation provides file-backed fixed-window counters; sliding windows, distributed storage, and automatic middleware wiring are not yet implemented.
