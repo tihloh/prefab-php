@@ -19,7 +19,7 @@ The module does not own the application's user table. Prefab Auth still decides 
 
 ## Requirements
 
-- PHP 8.1+
+- PHP 8.2+ (required by supported JWT dependencies; other Prefab modules retain their own PHP requirements)
 - Prefab Auth
 - OpenSSL
 - a PSR-7 request/response implementation
