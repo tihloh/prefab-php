@@ -10,6 +10,8 @@ agents:
     memory: agents/claude/MEMORY.md
   - id: gemini
     memory: agents/gemini/MEMORY.md
+  - id: chatgpt-secondary
+    memory: agents/chatgpt-secondary/MEMORY.md
 memory_storage:
   policy_file: MEMORY-SIZE.md
   encoding: utf-8
