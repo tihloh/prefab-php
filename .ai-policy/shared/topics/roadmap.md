@@ -19,7 +19,8 @@ Deliver a dependable PHP building-block ecosystem that applications can adopt in
 ## Current priority
 
 1. Reconcile stale AI/package information in release documentation.
-2. Audit package quality and cross-module interoperability.
-3. Design and implement the planned Chat module inside `packages/chat`.
-4. Verify mirrors and release readiness, with explicit approval for publishing/workflow operations.
-5. Maintain API docs, examples, tutorial and compatibility over time.
+2. Resolve the pre-existing auth-server PHP 8.1 Composer/CI failure.
+3. Audit package quality and cross-module interoperability.
+4. Design and implement the planned Chat module inside `packages/chat`.
+5. Verify mirrors and release readiness, with explicit approval for publishing/workflow operations.
+6. Maintain API docs, examples, tutorial and compatibility over time.

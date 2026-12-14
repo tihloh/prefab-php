@@ -7,6 +7,7 @@ Last reconciled: 2026-12-14. This is a working checklist, not an authorization t
 - [x] Add project-local AI Policy config and development-only opt-in on `main`.
 - [x] Add project instructions, engineering rules, shared memory and roadmap.
 - [x] Add repository bootstrap instructions and optional ai-policy skill mirrors.
+- [x] Check project config YAML, memory byte limits and byte-identical skill mirrors.
 - [ ] Run the official memory validator/tests in a local checkout.
 
 ## P1 — Documentation and source-of-truth alignment (next)
@@ -18,6 +19,8 @@ Last reconciled: 2026-12-14. This is a working checklist, not an authorization t
 - [ ] Keep `prefab-chat` empty until `packages/chat` exists and is ready.
 
 ## P2 — Package quality and interoperability
+
+- [ ] Resolve the pre-existing `auth-server` PHP 8.1 CI failure: Composer resolves `lcobucci/jwt ^5.0` to releases requiring PHP 8.2+ (5.7.0 requires PHP 8.4+). The same failure occurred on the parent commit before the memory update. Decide on a PHP 8.1-compatible dependency constraint or a documented PHP baseline/matrix change, then add regression coverage.
 
 - [ ] Audit each package's API boundaries, PHP baseline, Composer requirements/suggestions, tests and installation docs.
 - [ ] Verify Core reuse and optional integrations; test both presence and absence of optional modules.

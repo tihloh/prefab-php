@@ -29,3 +29,9 @@ Owner: chatgpt. Project: `tihloh/prefab-php`. This is a selective checkpoint, no
 - Planned source path is `packages/chat`; `tihloh/prefab-chat` is only a distribution mirror. On 2026-12-14 the monorepo had no `packages/chat`, and the mirror had only an empty/near-empty README.
 - The initial PortalX use case requested a responsive floating chat bubble rather than a modal or dedicated page, image upload support and optional AI support.
 - Do not treat candidate classes, storage schema or transport decisions as finalized. Design them against current Prefab APIs before implementation.
+
+## CI finding — 2026-12-14
+
+- Prefab CI on commit `c9dbb9eb97c8afb3afd7fca2eda60abb15bf691f` failed only the `auth-server` Composer-install jobs for PHP 8.1. Composer resolves `lcobucci/jwt ^5.0` to versions requiring PHP 8.2+ (5.7.0 requires PHP 8.4+).
+- The parent commit `52f749dce443f20e5390834471f613f9d01086ea` already failed the same `auth-server-smoke` Composer-install step, confirming this predates the memory commit. AI smoke and all other jobs in the latest run passed.
+- No application/package source was changed during the memory bootstrap. Track the compatibility decision in the shared roadmap.

@@ -25,6 +25,12 @@ The root README also lists [Prefab Rate Limiter](https://github.com/tihloh/prefa
 - As checked 2026-12-14, `packages/chat` did not exist. The mirror contained only an empty/near-empty `readme.md`; its description is not evidence of an implementation.
 - Do not develop directly in the mirror. Chat must follow this monorepo's architecture and rules.
 
+## CI baseline — 2026-12-14
+
+- The Prefab CI run for the memory/documentation commit failed in `auth-server-smoke` and `Validate auth-server on PHP 8.1` during Composer installation. `packages/auth-server/composer.json` requires `lcobucci/jwt ^5.0`; current available resolutions (5.6.2/5.7.0) no longer support PHP 8.1.
+- The parent commit's CI run (48835932086) had the same `auth-server-smoke` Composer failure. This is pre-existing, not caused by the memory update. The AI smoke job and all other jobs in the latest run passed.
+- Before release, decide whether to constrain the JWT dependency to a PHP 8.1-compatible version or raise/document the package's PHP baseline and CI matrix. Re-check current Composer metadata and CI before acting.
+
 ## Confirmed documentation drift
 
 - Root README lists AI as a development package and the current split-workflow matrix includes `ai`.
