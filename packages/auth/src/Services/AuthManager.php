@@ -207,9 +207,17 @@ final class AuthManager
     }
 
     public function login(
-        AuthenticatableUserInterface $user,
+        AuthenticatableUserInterface|int|string $user,
         array $context = [],
     ): AuthResult {
+        if (!$user instanceof AuthenticatableUserInterface) {
+            $user = $this->provider()->findById($user);
+
+            if (!$user) {
+                return new AuthResult(false, null, null, 'user_not_found');
+            }
+        }
+
         if (!$user->authIsActive()) {
             return new AuthResult(false, null, null, 'inactive');
         }
@@ -278,10 +286,14 @@ final class AuthManager
         ?string $error = null,
     ): AuthResult {
         if ($log) {
-            if ($this->events && method_exists($this->events, 'dispatch')) {
-                $this->events->dispatch('prefab.log', $log);
-            } elseif ($this->autoLogger && method_exists($this->autoLogger, 'record')) {
-                $this->autoLogger->record($log);
+            try {
+                if ($this->events && method_exists($this->events, 'dispatch')) {
+                    $this->events->dispatch('prefab.log', $log);
+                } elseif ($this->autoLogger && method_exists($this->autoLogger, 'record')) {
+                    $this->autoLogger->record($log);
+                }
+            } catch (\Throwable $e) {
+                error_log('Prefab Auth logging failed: ' . $e->getMessage());
             }
         }
 

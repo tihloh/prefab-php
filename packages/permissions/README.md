@@ -78,6 +78,91 @@ documents.view
 
 Stable machine IDs should be used in application code; friendly names are for humans and interfaces.
 
+**Recommended: one grouped catalog** (works in PHP and JSON):
+
+```php
+return [
+    'permissions' => [
+        'groups' => [
+            'Users & Access' => [
+                'users.manage' => [
+                    'name' => 'Manage Users',
+                    'description' => 'Manage users within authorized scopes.',
+                    'default' => false,
+                    'scopes' => ['global', 'organization'],
+                ],
+            ],
+            'System' => [
+                'settings.manage' => [
+                    'name' => 'Manage System Settings',
+                    'description' => 'Manage platform settings.',
+                    'default' => false,
+                    'scopes' => ['global'],
+                ],
+            ],
+        ],
+    ],
+];
+```
+
+Prefab Permissions normalizes `permissions → groups → category → permission ID`
+into its usual flat map automatically. `definitions()`, `definition()`,
+`groupedDefinitions()`, `permissionGroup()`, and permission resolution work
+the same way. Each category is injected as the definition's `group` metadata.
+
+## General and per-scope descriptions (optional)
+
+Each permission can define a general `description`, a `scope_descriptions` map,
+**both**, or neither. Scope keys must match its declared `scopes`.
+This is presentation metadata only: it does **not** change grants, defaults,
+inheritance, or the scope check itself.
+
+```php
+'users.manage' => [
+    'name' => 'Manage Users',
+    'description' => 'Manage authorized user accounts.', // optional general fallback
+    'default' => false,
+    'scopes' => ['global', 'organization'],
+    'scope_descriptions' => [                          // optional
+        'global' => 'Manage users across the platform.',
+        'organization' => 'Manage users within the selected organization.',
+    ],
+],
+```
+
+Only a scoped description is also valid (omit `description`), as is a single
+general `description` with no `scope_descriptions`. An omitted, blank, or
+`null` scope description falls back to the general description if available;
+otherwise the result is `null`. Blank general descriptions also yield `null`.
+
+```php
+$permissions->permissionDescription('users.manage');
+// "Manage authorized user accounts."
+$permissions->permissionDescription('users.manage', 'organization');
+// "Manage users within the selected organization."
+$permissions->permissionScopeDescriptions('users.manage');
+// ['global' => 'Manage users across the platform.', 'organization' => ...]
+
+// The lower-level definition API also supports:
+$definitions->description('users.manage', 'global');
+$definitions->scopeDescriptions('users.manage');
+```
+
+The normalized `definition()`, `definitions()`, and
+`groupedDefinitions()` methods retain both metadata fields unchanged.
+PHP arrays and JSON definition files support the same shape. Unrecognized
+scope keys and non-string scope descriptions are rejected during loading.
+
+Legacy flat PHP/JSON definitions are still supported, including those
+with a `group` property per permission. Categories only organize display;
+they are **not** assignable access groups. Interfaces can retrieve them with:
+
+```php
+$permissions->permissionGroup('users.manage');
+$permissions->permissionGroups();
+$permissions->groupedDefinitions();
+```
+
 ---
 
 # 3. Checking permission
@@ -545,3 +630,122 @@ The important rule remains:
 > **Authentication identifies the user. Permissions decides what that user may do.**
 
 Prefab makes those responsibilities cooperate without forcing them into one monolithic framework.
+
+
+---
+
+# 23. Scoped permissions
+
+Permission definitions can declare where the same permission may be granted:
+
+```php
+return [
+    'users.manage' => [
+        'name' => 'Manage Users',
+        'default' => false,
+        'scopes' => ['global', 'organization'],
+    ],
+
+    'settings.manage' => [
+        'name' => 'Manage System Settings',
+        'default' => false,
+        'scopes' => ['global'],
+    ],
+];
+```
+
+The permission ID remains the same. Scope only limits where the grant is effective.
+
+Global grants continue to use the normal API:
+
+```php
+$permissions->set('user', $userId, 'users.manage', true);
+$permissions->can($userId, 'users.manage');
+```
+
+An organization-scoped grant uses:
+
+```php
+$permissions->setScoped(
+    'user',
+    $userId,
+    'users.manage',
+    true,
+    'organization',
+    $organizationId,
+);
+
+$allowed = $permissions->can(
+    $userId,
+    'users.manage',
+    $groupIds,
+    'organization',
+    $organizationId,
+);
+```
+
+The built-in database store keeps scoped grants separately from global grants in:
+
+```text
+prefab_subject_permissions_scoped
+```
+
+A scoped row identifies:
+
+```text
+subject_type
+subject_id
+scope_type
+scope_id
+permissions
+```
+
+Resolution for a scoped check is:
+
+```text
+explicit global user override
+        ↓
+explicit global group decision
+        ↓
+scoped user override
+        ↓
+scoped group decision
+        ↓
+definition default
+```
+
+This means a global grant applies in every organization **only if** the
+permission definition includes `global` in its `scopes`. For an
+organization-only permission, Prefab ignores historical global overrides
+and requires an explicit organization context. A permission marked
+`['global']` never accepts an organization-scoped override; any valid
+global grant can still be checked against an organization resource.
+
+The application remains responsible for providing the correct user group IDs
+for the requested resource organization. Prefab Permissions does not
+independently verify organization membership.
+
+Prefab Permissions does not decide whether a document, user, request, or other resource belongs to an organization. The host application supplies the resource's scope:
+
+```php
+$permissions->can(
+    $actorId,
+    'documents.manage',
+    $groupIds,
+    'organization',
+    $document->organization_id,
+);
+```
+
+Important APIs:
+
+| API | Purpose |
+|---|---|
+| `can(..., $scopeType, $scopeId)` | Resolve permission inside a scope |
+| `resolve(..., $scopeType, $scopeId)` | Resolve with source information |
+| `setScoped()` | Set a scoped allow/deny |
+| `clearScoped()` | Remove a scoped override |
+| `overridesForScope()` | Read scoped overrides |
+| `resolvedFor(..., $scopeType, $scopeId)` | Resolve all permissions inside a scope |
+
+Custom permission stores can opt into scoped authorization by implementing `ScopedPermissionStoreInterface`. Existing stores implementing only `PermissionStoreInterface` remain compatible for global permissions.

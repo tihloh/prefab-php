@@ -45,6 +45,15 @@ jobs:
       - name: PHP syntax check
         run: find packages/${{ matrix.package }}/src -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
+      - name: Grouped permission and administrator regression checks
+        if: ${{ matrix.package == 'permissions' }}
+        working-directory: packages/permissions
+        run: php tests/grouped_permissions_smoke.php
+      - name: Audit presenter regression checks
+        if: ${{ matrix.package == 'logs' }}
+        working-directory: packages/logs
+        run: php tests/audit_trail_presenter_smoke.php
+
   chat-smoke:
     runs-on: ubuntu-latest
     steps:

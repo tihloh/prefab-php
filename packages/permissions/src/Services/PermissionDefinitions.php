@@ -15,10 +15,115 @@ use RuntimeException;
  */
 final class PermissionDefinitions
 {
-    /** @param array<string, array<string, mixed>> $definitions */
-    public function __construct(
-        private array $definitions,
-    ) {
+    /** @var array<string, array<string, mixed>> */
+    private array $definitions;
+
+    /**
+     * Accept either a legacy flat permission map or the canonical grouped
+     * catalog: permissions -> groups -> category -> permission ID -> definition.
+     *
+     * Category names are presentation metadata, not assignable RBAC groups.
+     *
+     * @param array<string, mixed> $definitions
+     */
+    public function __construct(array $definitions)
+    {
+        $this->definitions = self::normalize($definitions);
+    }
+
+    /** @param array<string, mixed> $source
+     *  @return array<string, array<string, mixed>>
+     */
+    private static function normalize(array $source): array
+    {
+        // Backward compatible: existing flat PHP and JSON catalogs continue
+        // to work without changes.
+        if (!array_key_exists('permissions', $source)) {
+            return self::validateDescriptions($source);
+        }
+
+        $container = $source['permissions'];
+        if (!is_array($container) || !isset($container['groups'])
+            || !is_array($container['groups'])) {
+            throw new InvalidArgumentException(
+                'Nested permission configuration must contain permissions.groups.'
+            );
+        }
+
+        $flattened = [];
+        foreach ($container['groups'] as $category => $permissions) {
+            if (!is_string($category) || trim($category) === ''
+                || !is_array($permissions)) {
+                throw new InvalidArgumentException('Invalid permission category in permissions.groups.');
+            }
+            foreach ($permissions as $permission => $definition) {
+                if (!is_string($permission) || trim($permission) === ''
+                    || !is_array($definition)) {
+                    throw new InvalidArgumentException(
+                        'Invalid permission ID or definition in category ' . $category
+                    );
+                }
+                if (array_key_exists($permission, $flattened)) {
+                    throw new InvalidArgumentException(
+                        'Duplicate permission ID in grouped catalog: ' . $permission
+                    );
+                }
+                if (isset($definition['group']) && $definition['group'] !== $category) {
+                    throw new InvalidArgumentException(
+                        'Conflicting category for permission: ' . $permission
+                    );
+                }
+                $definition['group'] = $category;
+                $flattened[$permission] = $definition;
+            }
+        }
+        return self::validateDescriptions($flattened);
+    }
+
+    /**
+     * Check optional scope-specific descriptions without changing the legacy
+     * flat/grouped definition shapes or the list of supported scopes.
+     *
+     * @param array<string, mixed> $definitions
+     * @return array<string, array<string, mixed>>
+     */
+    private static function validateDescriptions(array $definitions): array
+    {
+        foreach ($definitions as $permission => $definition) {
+            if (!is_array($definition)
+                || !array_key_exists('scope_descriptions', $definition)) {
+                continue;
+            }
+
+            $descriptions = $definition['scope_descriptions'];
+            if (!is_array($descriptions)) {
+                throw new InvalidArgumentException(
+                    "Scope descriptions for {$permission} must be a scope-to-text map."
+                );
+            }
+
+            $declared = $definition['scopes'] ?? ['global'];
+            if (!is_array($declared)) {
+                $declared = [$declared];
+            }
+            $declared = array_values(array_unique(array_filter(
+                array_map(
+                    static fn(mixed $scope): string => is_string($scope) ? trim($scope) : '',
+                    $declared,
+                ),
+                static fn(string $scope): bool => $scope !== '',
+            )));
+            foreach ($descriptions as $scope => $text) {
+                if (!is_string($scope) || !in_array($scope, $declared, true)
+                    || ($text !== null && !is_string($text))) {
+                    throw new InvalidArgumentException(
+                        "Invalid scope description for permission {$permission}."
+                    );
+                }
+            }
+        }
+
+        return $definitions;
     }
 
     /**
@@ -26,7 +131,7 @@ final class PermissionDefinitions
      *
      * Supported sources:
      * - PermissionDefinitions instance
-     * - PHP array
+     * - Legacy flat PHP array or grouped permissions.groups array
      * - .php file returning an array
      * - .json file containing an object/associative array
      */
@@ -126,6 +231,136 @@ final class PermissionDefinitions
     public function default(string $permission): bool
     {
         return (bool) ($this->definitions[$permission]['default'] ?? false);
+    }
+
+    /** @return list<string> */
+    public function scopes(string $permission): array
+    {
+        $definition = $this->get($permission);
+        if (!$definition) {
+            return [];
+        }
+
+        $scopes = $definition['scopes'] ?? ['global'];
+        if (!is_array($scopes)) {
+            $scopes = [$scopes];
+        }
+
+        return array_values(array_unique(array_filter(
+            array_map(
+                static fn(mixed $scope): string => is_string($scope) ? trim($scope) : '',
+                $scopes,
+            ),
+            static fn(string $scope): bool => $scope !== '',
+        )));
+    }
+
+    public function supportsScope(string $permission, string $scopeType): bool
+    {
+        return in_array($scopeType, $this->scopes($permission), true);
+    }
+
+    /**
+     * General description, or a scope-specific description when one is set.
+     *
+     * A missing/blank scope entry falls back to the general description.
+     * Either level may be omitted. This metadata never affects authorization.
+     */
+    public function description(string $permission, ?string $scopeType = null): ?string
+    {
+        $definition = $this->get($permission);
+        if ($definition === null) {
+            return null;
+        }
+
+        if ($scopeType !== null) {
+            $specific = $this->scopeDescriptions($permission)[$scopeType] ?? null;
+            if ($specific !== null) {
+                return $specific;
+            }
+        }
+
+        $general = $definition['description'] ?? null;
+        if (!is_string($general)) {
+            return null;
+        }
+
+        $general = trim($general);
+        return $general !== '' ? $general : null;
+    }
+
+    /**
+     * Return explicitly provided non-empty scope descriptions only.
+     * No general fallback is inserted in this map.
+     *
+     * @return array<string, string>
+     */
+    public function scopeDescriptions(string $permission): array
+    {
+        $raw = $this->get($permission)['scope_descriptions'] ?? [];
+        $result = [];
+
+        foreach ($raw as $scope => $text) {
+            if ($text === null) {
+                continue;
+            }
+
+            $text = trim($text);
+            if ($text !== '') {
+                $result[$scope] = $text;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Return the human-facing permission group/category.
+     *
+     * Grouping is presentation metadata only. It does not affect permission
+     * resolution, inheritance, storage, or scope behavior.
+     */
+    public function group(string $permission): ?string
+    {
+        $definition = $this->get($permission);
+        if (!$definition) {
+            return null;
+        }
+
+        $group = trim((string)($definition['group'] ?? ''));
+        return $group !== '' ? $group : null;
+    }
+
+    /** @return list<string> */
+    public function groups(): array
+    {
+        $groups = [];
+        foreach (array_keys($this->definitions) as $permission) {
+            $group = $this->group((string)$permission);
+            if ($group !== null) {
+                $groups[$group] = true;
+            }
+        }
+
+        return array_keys($groups);
+    }
+
+    /**
+     * Return definitions grouped by their optional group metadata.
+     *
+     * Ungrouped definitions use the supplied fallback label.
+     *
+     * @return array<string, array<string, array<string, mixed>>>
+     */
+    public function grouped(string $ungrouped = 'Other'): array
+    {
+        $result = [];
+        foreach ($this->definitions as $permission => $definition) {
+            $group = $this->group((string)$permission) ?? $ungrouped;
+            $result[$group][(string)$permission] = $definition;
+        }
+
+        return $result;
     }
 
     /**

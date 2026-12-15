@@ -9,6 +9,7 @@ use Tihloh\Prefab\PdoDatabaseAdapter;
 use Tihloh\Prefab\PrefabConfig;
 use Tihloh\Prefab\PrefabRuntime;
 use Tihloh\Prefab\Permissions\Contracts\PermissionStoreInterface;
+use Tihloh\Prefab\Permissions\Contracts\ScopedPermissionStoreInterface;
 use Tihloh\Prefab\Permissions\Contracts\PermissionSubjectInterface;
 use Tihloh\Prefab\Permissions\DTOs\OperationResult;
 use Tihloh\Prefab\Permissions\DTOs\PermissionResult;
@@ -313,11 +314,15 @@ final class PermissionManager
         PermissionSubjectInterface|int|string $subject,
         string $permission,
         array $groupIds = [],
+        ?string $scopeType = null,
+        int|string|null $scopeId = null,
     ): bool {
         return $this->resolve(
             $subject,
             $permission,
             $groupIds,
+            $scopeType,
+            $scopeId,
         )->allowed;
     }
 
@@ -325,6 +330,8 @@ final class PermissionManager
         PermissionSubjectInterface|int|string $subject,
         string $permission,
         array $groupIds = [],
+        ?string $scopeType = null,
+        int|string|null $scopeId = null,
     ): PermissionResult {
         $definitions = $this->defs();
         $store = $this->store();
@@ -340,12 +347,79 @@ final class PermissionManager
             $subjectId = $subject;
         }
 
-        $userOverrides = $store->get('user', $subjectId);
+        if (($scopeType === null) !== ($scopeId === null)) {
+            throw new \InvalidArgumentException('Both scope type and scope ID are required.');
+        }
+
+        $supportsGlobal = $definitions->supportsScope($permission, 'global');
+        if ($scopeType === null && !$supportsGlobal) {
+            // Even historical global overrides must not grant an
+            // organization-only permission without a resource scope.
+            return new PermissionResult(false, 'scope_not_supported');
+        }
+
+        // Global rules are usable across organizations only when the
+        // permission explicitly advertises global availability.
+        if ($supportsGlobal) {
+            $global = $this->resolveFrom(
+                fn(string $type, int|string $id): array => $store->get($type, $id),
+                $subjectId,
+                $permission,
+                $groupIds,
+                'user',
+                'group',
+            );
+            if ($global !== null) {
+                return $global;
+            }
+        }
+
+        if ($scopeType !== null) {
+            if (!$definitions->supportsScope($permission, $scopeType)) {
+                return new PermissionResult(false, 'scope_not_supported');
+            }
+
+            if ($store instanceof ScopedPermissionStoreInterface) {
+                $scoped = $this->resolveFrom(
+                    fn(string $type, int|string $id): array => $store->getScoped(
+                        $type,
+                        $id,
+                        $scopeType,
+                        $scopeId,
+                    ),
+                    $subjectId,
+                    $permission,
+                    $groupIds,
+                    'scoped_user',
+                    'scoped_group',
+                );
+
+                if ($scoped !== null) {
+                    return $scoped;
+                }
+            }
+        }
+
+        return new PermissionResult(
+            $definitions->default($permission),
+            'default',
+        );
+    }
+
+    private function resolveFrom(
+        callable $read,
+        int|string $subjectId,
+        string $permission,
+        array $groupIds,
+        string $userSource,
+        string $groupSource,
+    ): ?PermissionResult {
+        $userOverrides = $read('user', $subjectId);
 
         if (array_key_exists($permission, $userOverrides)) {
             return new PermissionResult(
-                (bool) $userOverrides[$permission],
-                'user',
+                (bool)$userOverrides[$permission],
+                $userSource,
             );
         }
 
@@ -353,7 +427,7 @@ final class PermissionManager
         $denyingGroups = [];
 
         foreach ($groupIds as $groupId) {
-            $groupOverrides = $store->get('group', $groupId);
+            $groupOverrides = $read('group', $groupId);
 
             if (!array_key_exists($permission, $groupOverrides)) {
                 continue;
@@ -369,7 +443,7 @@ final class PermissionManager
         if ($allowingGroups !== []) {
             return new PermissionResult(
                 true,
-                'group',
+                $groupSource,
                 $allowingGroups,
                 $denyingGroups,
             );
@@ -378,16 +452,13 @@ final class PermissionManager
         if ($denyingGroups !== []) {
             return new PermissionResult(
                 false,
-                'group',
+                $groupSource,
                 $denyingGroups,
                 $denyingGroups,
             );
         }
 
-        return new PermissionResult(
-            $definitions->default($permission),
-            'default',
-        );
+        return null;
     }
 
     public function overridesFor(string $type, int|string $id): array
@@ -395,10 +466,22 @@ final class PermissionManager
         return $this->store()->get($type, $id);
     }
 
+    public function overridesForScope(
+        string $type,
+        int|string $id,
+        string $scopeType,
+        int|string $scopeId,
+    ): array {
+        $store = $this->scopedStore();
+        return $store->getScoped($type, $id, $scopeType, $scopeId);
+    }
+
     /** @return array<string, PermissionResult> */
     public function resolvedFor(
         PermissionSubjectInterface|int|string $subject,
         array $groups = [],
+        ?string $scopeType = null,
+        int|string|null $scopeId = null,
     ): array {
         $results = [];
 
@@ -407,6 +490,8 @@ final class PermissionManager
                 $subject,
                 $permission,
                 $groups,
+                $scopeType,
+                $scopeId,
             );
         }
 
@@ -484,6 +569,103 @@ final class PermissionManager
         );
     }
 
+    public function setScoped(
+        string $type,
+        int|string $id,
+        string $permission,
+        bool $value,
+        string $scopeType,
+        int|string $scopeId,
+        array $context = [],
+    ): OperationResult {
+        $definitions = $this->defs();
+        if (!$definitions->supportsScope($permission, $scopeType)) {
+            throw new \InvalidArgumentException(
+                "Permission {$permission} does not support {$scopeType} scope.",
+            );
+        }
+
+        $store = $this->scopedStore();
+        $overrides = $store->getScoped($type, $id, $scopeType, $scopeId);
+        $old = array_key_exists($permission, $overrides)
+            ? (bool)$overrides[$permission]
+            : null;
+
+        $overrides[$permission] = $value;
+        $store->putScoped(
+            $type,
+            $id,
+            $scopeType,
+            $scopeId,
+            $definitions->validateOverrides($overrides),
+        );
+
+        $context['metadata'] = array_merge(
+            [
+                'scope_type' => $scopeType,
+                'scope_id' => (string)$scopeId,
+            ],
+            $context['metadata'] ?? [],
+        );
+
+        return $this->result(
+            $value,
+            $this->logPayload(
+                $value ? 'permission.granted' : 'permission.denied',
+                $type,
+                $id,
+                $permission,
+                $old,
+                $value,
+                $context,
+            ),
+        );
+    }
+
+    public function clearScoped(
+        string $type,
+        int|string $id,
+        string $permission,
+        string $scopeType,
+        int|string $scopeId,
+        array $context = [],
+    ): OperationResult {
+        $store = $this->scopedStore();
+        $overrides = $store->getScoped($type, $id, $scopeType, $scopeId);
+        $old = array_key_exists($permission, $overrides)
+            ? (bool)$overrides[$permission]
+            : null;
+
+        unset($overrides[$permission]);
+
+        if ($overrides === []) {
+            $store->removeScoped($type, $id, $scopeType, $scopeId);
+        } else {
+            $store->putScoped($type, $id, $scopeType, $scopeId, $overrides);
+        }
+
+        $context['metadata'] = array_merge(
+            [
+                'scope_type' => $scopeType,
+                'scope_id' => (string)$scopeId,
+            ],
+            $context['metadata'] ?? [],
+        );
+
+        return $this->result(
+            true,
+            $this->logPayload(
+                'permission.cleared',
+                $type,
+                $id,
+                $permission,
+                $old,
+                null,
+                $context,
+            ),
+        );
+    }
+
     public function clearAll(string $type, int|string $id): void
     {
         $this->store()->remove($type, $id);
@@ -497,6 +679,38 @@ final class PermissionManager
     public function definition(string $permission): ?array
     {
         return $this->defs()->get($permission);
+    }
+
+    /**
+     * Return the scope-specific description, falling back to the general
+     * permission description when no scope override exists.
+     */
+    public function permissionDescription(string $permission, ?string $scopeType = null): ?string
+    {
+        return $this->defs()->description($permission, $scopeType);
+    }
+
+    /** @return array<string, string> */
+    public function permissionScopeDescriptions(string $permission): array
+    {
+        return $this->defs()->scopeDescriptions($permission);
+    }
+
+    public function permissionGroup(string $permission): ?string
+    {
+        return $this->defs()->group($permission);
+    }
+
+    /** @return list<string> */
+    public function permissionGroups(): array
+    {
+        return $this->defs()->groups();
+    }
+
+    /** @return array<string, array<string, array<string, mixed>>> */
+    public function groupedDefinitions(string $ungrouped = 'Other'): array
+    {
+        return $this->defs()->grouped($ungrouped);
     }
 
     public function defined(string $permission): bool
@@ -525,12 +739,27 @@ final class PermissionManager
         return $this->store;
     }
 
+    private function scopedStore(): ScopedPermissionStoreInterface
+    {
+        $store = $this->store();
+        if (!$store instanceof ScopedPermissionStoreInterface) {
+            throw new RuntimeException(
+                'The configured permission store does not support scoped permissions.',
+            );
+        }
+        return $store;
+    }
+
     private function result(mixed $data, array $log): OperationResult
     {
-        if ($this->events && method_exists($this->events, 'dispatch')) {
-            $this->events->dispatch('prefab.log', $log);
-        } else {
-            PrefabRuntime::emitLog($log);
+        try {
+            if ($this->events && method_exists($this->events, 'dispatch')) {
+                $this->events->dispatch('prefab.log', $log);
+            } else {
+                PrefabRuntime::emitLog($log);
+            }
+        } catch (\Throwable $e) {
+            error_log('Prefab Permissions logging failed: ' . $e->getMessage());
         }
 
         return new OperationResult($data, $log);

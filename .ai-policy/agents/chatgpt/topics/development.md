@@ -15,3 +15,5 @@ Scope: project-specific working notes and verified checkpoints.
 
 - [2026-12-14 initial project-memory bootstrap and source audit](development/chunks/memory-0001.md).
 - [2026-12-14 customer Chat + AI bot goal added to shared project memory and roadmap](../../../shared/topics/chat.md).
+
+- [2026-12-15 — Restore grouped permissions, organizations and related API compatibility](development/chunks/memory-0002.md).
