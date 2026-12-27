@@ -17,8 +17,10 @@ final class LogEntry
         public ?string $ipAddress = null,
         public ?string $userAgent = null,
         public ?string $occurredAt = null,
+        array $snapshot = [],
     ) {
         $this->changes = self::normalizeChanges($changes);
+        if ($snapshot !== []) { $this->metadata['snapshot'] = $snapshot; }
 
         PrefabRuntime::traceStart('logs', 'entry', [
             'action' => $action,

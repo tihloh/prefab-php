@@ -443,3 +443,22 @@ In background mode, the returned string is the Background instruction ID rather 
 Logs captures `occurred_at` before handing the instruction to Background. If Background must wait because its bounded journal is full, the stored event time still represents when the application activity actually happened. `created_at` continues to represent database persistence time.
 
 Background mode is explicit. Installing Prefab Background alone does not silently change Logs from synchronous to background persistence.
+
+### Historical audit snapshots
+
+Capture context when a mutation occurs, before deleting data, and record it in the same transaction/outbox as the mutation. Snapshots use the existing metadata JSON column and work with older repositories; no migration is required.
+
+```php
+use Tihloh\Prefab\Logs\DTOs\LogEntry;
+use Tihloh\Prefab\Logs\Support\AuditSnapshot;
+
+$snapshot = AuditSnapshot::capture(
+    'Staff member', 'Summer event', ['status' => 'active'], [],
+    ['status']
+);
+$entry = new LogEntry('event.deleted', 'event', 42,
+    changes: LogEntry::changes($snapshot['before'], $snapshot['after']),
+    snapshot: $snapshot);
+```
+
+The metadata key `snapshot` holds `actor_label`, `subject_label`, `before`, `after`, and optional per-field `references` (before/now display labels). The caller must explicitly allowlist fields, supply approved labels (not raw user/request objects), and enforce access/redaction on all output, including snapshot and technical data. Resolvers passed to HumanLogPresenter take precedence so callers can mask protected identities; omit them or return null for a historical label. Search can be implemented against the stored metadata by the application. Existing rows without snapshots still use normal fallback labels. Do not invent missing historical data.

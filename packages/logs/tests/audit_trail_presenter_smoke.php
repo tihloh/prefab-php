@@ -44,3 +44,9 @@ $bulk=$presenter->many([$event,$event],false);
 $check(count($bulk)===2 && !isset($bulk[0]['metadata']), 'Bulk presentation must enforce visibility');
 
 echo "Prefab Logs audit presentation smoke checks passed.\n";
+
+// The CI package matrix installs dependencies, so run snapshot regression there too.
+// Preserve the legacy standalone presenter smoke when Composer has not been installed.
+if (is_file(dirname(__DIR__).'/vendor/autoload.php')) {
+    require __DIR__.'/audit_snapshot_smoke.php';
+}

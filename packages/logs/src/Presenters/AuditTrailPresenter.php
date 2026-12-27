@@ -31,17 +31,20 @@ final class AuditTrailPresenter
     public function present(array $entry, bool $mayViewTechnicalDetails = false): array
     {
         $summary = $this->describe($entry);
+        $snapshot = is_array($entry['metadata']['snapshot'] ?? null) ? $entry['metadata']['snapshot'] : [];
         $result = [
             'title' => (string) ($entry['title'] ?? $this->label((string) ($entry['action'] ?? 'Activity'))),
             'summary' => $summary,
             'time' => $entry['time'] ?? $entry['occurred_at'] ?? $entry['created_at'] ?? null,
-            'actor' => $entry['actor'] ?? null,
+            'actor' => $entry['actor'] ?? $snapshot['actor_label'] ?? null,
+            'subject' => $snapshot['subject_label'] ?? null,
             'source' => $entry['source'] ?? 'system',
             'has_technical_details' => $mayViewTechnicalDetails
                 && (!empty($entry['changes']) || !empty($entry['metadata']) || !empty($entry['message'])),
         ];
         if ($mayViewTechnicalDetails) {
-            $result['changes'] = $this->changeRows(is_array($entry['changes'] ?? null) ? $entry['changes'] : []);
+            $result['changes'] = $this->changeRows(is_array($entry['changes'] ?? null) ? $entry['changes'] : [], is_array($snapshot['references'] ?? null) ? $snapshot['references'] : []);
+            $result['snapshot'] = $snapshot;
             $result['metadata'] = $this->metadataRows(is_array($entry['metadata'] ?? null) ? $entry['metadata'] : []);
             $result['original_message'] = (string) ($entry['message'] ?? '');
         }
@@ -121,7 +124,7 @@ final class AuditTrailPresenter
         return 'Document activity was recorded.';
     }
 
-    public function changeRows(array $changes): array
+    public function changeRows(array $changes, array $references = []): array
     {
         $rows = [];
         foreach ($changes as $field => $change) {
@@ -134,9 +137,9 @@ final class AuditTrailPresenter
                 $rows[] = [
                     'label' => $this->label($key),
                     'previous' => array_key_exists($old, $change)
-                        ? $this->value($key, $change[$old]) : 'Not recorded',
+                        ? ($references[$key]['before'] ?? $this->value($key, $change[$old])) : 'Not recorded',
                     'current' => array_key_exists($new, $change)
-                        ? $this->value($key, $change[$new]) : 'Not recorded',
+                        ? ($references[$key]['now'] ?? $this->value($key, $change[$new])) : 'Not recorded',
                     'comparison' => true,
                 ];
             } else {
@@ -154,7 +157,7 @@ final class AuditTrailPresenter
     {
         $rows = [];
         foreach ($metadata as $key => $value) {
-            if ($key === 'remarks') continue;
+            if ($key === 'remarks' || $key === 'snapshot') continue;
             $rows[] = ['label' => $this->label((string) $key),
                 'value' => $this->value((string) $key, $value)];
         }

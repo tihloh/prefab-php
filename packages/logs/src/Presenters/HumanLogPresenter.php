@@ -6,7 +6,8 @@ final class HumanLogPresenter
 {
     public function present(array $log, ?callable $actorResolver = null, ?callable $subjectResolver = null): array
     {
-        $actor = $this->resolveActor($actorResolver, $log['actor_id'] ?? null);
+        $snapshot = is_array($log['metadata']['snapshot'] ?? null) ? $log['metadata']['snapshot'] : [];
+        $actor = $this->resolveActor($actorResolver, $log['actor_id'] ?? null, $snapshot['actor_label'] ?? null);
         $subjectType = $this->words((string) ($log['subject_type'] ?? 'item'));
         $subject = $this->resolveSubject($subjectResolver, $log, $subjectType);
         $action = (string) ($log['action'] ?? '');
@@ -20,7 +21,8 @@ final class HumanLogPresenter
             'what' => $subject,
             'event' => $event,
             'summary' => $event,
-            'details' => str_starts_with($action, 'permission.') ? [] : $this->changeDetails($log['changes'] ?? []),
+            'details' => str_starts_with($action, 'permission.') ? [] : $this->changeDetails($log['changes'] ?? [], is_array($snapshot['references'] ?? null) ? $snapshot['references'] : []),
+            'snapshot' => $snapshot,
             'created_at' => $log['created_at'] ?? $log['occurred_at'] ?? null,
             'occurred_at' => $log['occurred_at'] ?? null,
             'technical' => $log,
@@ -82,14 +84,14 @@ final class HumanLogPresenter
         return ucfirst($this->words(str_replace('.', ' ', $action)));
     }
 
-    private function resolveActor(?callable $resolver, mixed $id): string
+    private function resolveActor(?callable $resolver, mixed $id, mixed $historical = null): string
     {
-        if ($id === null || $id === '') { return 'Someone'; }
+        if ($id === null || $id === '') { return is_string($historical) && $historical !== '' ? $historical : 'Someone'; }
         if ($resolver) {
             $value = $resolver($id);
             if ($value !== null && $value !== '') { return (string) $value; }
         }
-        return "Someone #$id";
+        return is_string($historical) && $historical !== '' ? $historical : "Someone #$id";
     }
 
     private function resolveSubject(?callable $resolver, array $log, string $type): string
@@ -99,10 +101,11 @@ final class HumanLogPresenter
             $value = $resolver($log['subject_type'] ?? null, $id, $log);
             if ($value !== null && $value !== '') { return (string) $value; }
         }
-        return $id === null ? $type : "$type #$id";
+         $historical = $log['metadata']['snapshot']['subject_label'] ?? null;
+        return is_string($historical) && $historical !== '' ? $historical : ($id === null ? $type : "$type #$id");
     }
 
-    private function changeDetails(array $changes): array
+    private function changeDetails(array $changes, array $references = []): array
     {
         $details = [];
         $sensitiveFields = ['password', 'password_hash', 'token', 'secret', 'access_token', 'refresh_token', 'api_key', 'authorization', 'cookie'];
@@ -116,8 +119,8 @@ final class HumanLogPresenter
 
             $details[] = [
                 'field' => ucfirst($this->words((string) $field)),
-                'before' => $this->friendlyValue($before),
-                'now' => $this->friendlyValue($now),
+                'before' => $references[$field]['before'] ?? $this->friendlyValue($before),
+                'now' => $references[$field]['now'] ?? $this->friendlyValue($now),
             ];
         }
 
