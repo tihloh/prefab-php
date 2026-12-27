@@ -26,28 +26,36 @@ final class PdoLogRepository implements LogRepositoryInterface
     public function __construct(
         DatabaseInterface|PDO $database,
         private string $table = 'prefab_logs',
+        private bool $legacyAutoIncrement = false,
     ) {
         $this->database = $database instanceof PDO
             ? new PdoDatabaseAdapter($database)
             : $database;
 
         $this->assertIdentifier($this->table);
-        $this->ensureSchema();
+        if (!$this->legacyAutoIncrement) {
+            $this->ensureSchema();
+        } else {
+            // Legacy integrations provision and maintain their own numeric ID schema.
+            $this->database->select("SELECT id FROM {$this->table} WHERE 1=0");
+        }
     }
 
     public function record(LogEntry $entry): int|string
     {
-        $id = CompactId::make();
+        $id = $this->legacyAutoIncrement ? null : CompactId::make();
+        $idColumn = $this->legacyAutoIncrement ? '' : 'id, ';
+        $idValue = $this->legacyAutoIncrement ? '' : ':id, ';
 
         $sql = "INSERT INTO {$this->table}
-            (id, action, subject_type, subject_id, actor_id, message, changes, metadata, ip_address, user_agent, occurred_at, created_at)
+            ({$idColumn}action, subject_type, subject_id, actor_id, message, changes, metadata, ip_address, user_agent, occurred_at, created_at)
             VALUES
-            (:id, :action, :subject_type, :subject_id, :actor_id, :message, :changes, :metadata, :ip_address, :user_agent, :occurred_at, CURRENT_TIMESTAMP)";
+            ({$idValue}:action, :subject_type, :subject_id, :actor_id, :message, :changes, :metadata, :ip_address, :user_agent, :occurred_at, CURRENT_TIMESTAMP)";
 
         $this->database->statement(
             $sql,
             [
-                'id' => $id,
+                ...($this->legacyAutoIncrement ? [] : ['id' => $id]),
                 'action' => $entry->action,
                 'subject_type' => $entry->subjectType,
                 'subject_id' => $entry->subjectId !== null
@@ -67,11 +75,11 @@ final class PdoLogRepository implements LogRepositoryInterface
                 ),
                 'ip_address' => $entry->ipAddress,
                 'user_agent' => $entry->userAgent,
-                'occurred_at' => $this->databaseTimestamp($entry->occurredAt),
+                'occurred_at' => $this->legacyAutoIncrement ? $entry->occurredAt : $this->databaseTimestamp($entry->occurredAt),
             ],
         );
 
-        return $id;
+        return $this->legacyAutoIncrement ? $this->database->lastInsertId() : $id;
     }
 
     public function find(int|string $id): ?array

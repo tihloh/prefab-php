@@ -80,5 +80,5 @@ jobs:
             exit 1
           fi
 
-          git tag "$TAG" "split-${PACKAGE}"
-          git push "$REMOTE" "refs/tags/${TAG}"
+          # Push the split commit directly; checkout may already contain the canonical tag.
+          git push "$REMOTE" "split-${PACKAGE}:refs/tags/${TAG}"

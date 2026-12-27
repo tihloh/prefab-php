@@ -462,3 +462,13 @@ $entry = new LogEntry('event.deleted', 'event', 42,
 ```
 
 The metadata key `snapshot` holds `actor_label`, `subject_label`, `before`, `after`, and optional per-field `references` (before/now display labels). The caller must explicitly allowlist fields, supply approved labels (not raw user/request objects), and enforce access/redaction on all output, including snapshot and technical data. Resolvers passed to HumanLogPresenter take precedence so callers can mask protected identities; omit them or return null for a historical label. Search can be implemented against the stored metadata by the application. Existing rows without snapshots still use normal fallback labels. Do not invent missing historical data.
+
+### Upgrading an existing numeric-ID audit table
+
+New installations use compact string IDs and UTC timestamps. If your application already provisions a numeric auto-increment audit table and depends on its historical IDs, receipt references, chronological sequence or local timestamp convention, opt in explicitly:
+
+```php
+$repository = new \\Tihloh\\Prefab\\Logs\\Repositories\\PdoLogRepository($database, legacyAutoIncrement: true);
+````
+
+This mode requires an existing application-managed table, leaves the schema and timestamp convention unchanged, and uses the database-generated ID. Snapshot metadata works in both modes. No existing record or receipt needs to be rewritten.
