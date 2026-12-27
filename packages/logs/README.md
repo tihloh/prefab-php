@@ -468,7 +468,7 @@ The metadata key `snapshot` holds `actor_label`, `subject_label`, `before`, `aft
 New installations use compact string IDs and UTC timestamps. If your application already provisions a numeric auto-increment audit table and depends on its historical IDs, receipt references, chronological sequence or local timestamp convention, opt in explicitly:
 
 ```php
-$repository = new \\Tihloh\\Prefab\\Logs\\Repositories\\PdoLogRepository($database, legacyAutoIncrement: true);
-````
+$repository = new \Tihloh\Prefab\Logs\Repositories\PdoLogRepository($database, legacyAutoIncrement: true);
+```
 
 This mode requires an existing application-managed table, leaves the schema and timestamp convention unchanged, and uses the database-generated ID. Snapshot metadata works in both modes. No existing record or receipt needs to be rewritten.

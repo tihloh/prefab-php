@@ -58,8 +58,8 @@ if (is_file(dirname(__DIR__).'/vendor/autoload.php')) {
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->exec("CREATE TABLE prefab_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT, subject_type TEXT, subject_id TEXT, actor_id TEXT, message TEXT, changes TEXT, metadata TEXT, ip_address TEXT, user_agent TEXT, occurred_at TEXT, created_at TEXT)");
     $pdo->exec("INSERT INTO prefab_logs (id,action,subject_type) VALUES (41,'legacy.created','event')");
-    $repo = new \\Tihloh\\Prefab\\Logs\\Repositories\\PdoLogRepository($pdo, legacyAutoIncrement: true);
-    $id = $repo->record(new \\Tihloh\\Prefab\\Logs\\DTOs\\LogEntry('event.deleted','event',4, occurredAt:'2026-12-26 03:51:40', snapshot:['subject_label'=>'Example event']));
+    $repo = new \Tihloh\Prefab\Logs\Repositories\PdoLogRepository($pdo, legacyAutoIncrement: true);
+    $id = $repo->record(new \Tihloh\Prefab\Logs\DTOs\LogEntry('event.deleted','event',4, occurredAt:'2026-12-26 03:51:40', snapshot:['subject_label'=>'Example event']));
     $check((string)$id==='42' && $repo->find(41)['action']==='legacy.created', 'Legacy numeric IDs remain sequential and old history stays intact');
     $check($repo->find($id)['metadata']['snapshot']['subject_label']==='Example event' && $repo->find($id)['occurred_at']==='2026-12-26 03:51:40', 'Snapshot and historical timestamp stored with legacy ID');
     echo "Prefab Logs legacy numeric storage smoke checks passed.\n";
