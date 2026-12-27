@@ -1,0 +1,54 @@
+name: One-time approved Prefab v0.7.1 release
+on:
+  push:
+    branches: ['release-once-v0.7.1-8448ae7']
+    paths: ['.github/workflows/release-once-v071.yml']
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: prefab-release-v071-once
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8448ae73172cc887b061a87f618f94b4b81e30a5
+          fetch-depth: 0
+      - name: Require green canonical CI and unchanged main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_COMMIT: 8448ae73172cc887b061a87f618f94b4b81e30a5
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 120); do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/52155414196" --jq '[.head_sha,.status,(.conclusion // "")] | @tsv')
+            IFS=$'\t' read -r head status conclusion <<< "$result"
+            test "$head" = "$EXPECTED_COMMIT"
+            if [ "$status" = completed ]; then
+              test "$conclusion" = success
+              break
+            fi
+            if [ "$attempt" = 120 ]; then exit 1; fi
+            sleep 10
+          done
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$EXPECTED_COMMIT"
+      - name: Create immutable canonical release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --tags origin refs/tags/v0.7.1 >/dev/null; then
+            echo 'v0.7.1 already exists; refusing to move or reuse tag.'
+            exit 1
+          fi
+          git tag v0.7.1 8448ae73172cc887b061a87f618f94b4b81e30a5
+          git push origin refs/tags/v0.7.1
+      - name: Invoke existing unified package-split pipeline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run split-packages.yml --repo "$GITHUB_REPOSITORY" --ref v0.7.1 -f release_tag=v0.7.1
