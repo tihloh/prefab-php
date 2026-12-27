@@ -1,0 +1,46 @@
+name: One-time recovery of Prefab v0.7.0 mirror tags
+on:
+  push:
+    branches: ['release-once-v070-tag-recovery-d1c57fc']
+    paths: ['.github/workflows/recover-v070-tags.yml']
+permissions:
+  contents: read
+jobs:
+  tags:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [core, users, auth, auth-server, permissions, logs, routes, input, live, theme, background, files, image, messaging, notifications, ai, chat]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d1c57fc85bc9774820f781265f9d00ef5c93c21c
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate tested main and release tag
+        run: |
+          test "$(git rev-parse HEAD)" = "d1c57fc85bc9774820f781265f9d00ef5c93c21c"
+          test "$(git rev-parse 'refs/tags/v0.7.0^{commit}')" = "d1c57fc85bc9774820f781265f9d00ef5c93c21c"
+      - name: Publish only missing mirror tag without recreating local canonical tag
+        env:
+          TOKEN: ${{ secrets.PREFAB_SPLIT_TOKEN }}
+          PACKAGE: ${{ matrix.package }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$TOKEN"
+          SPLIT_SHA=$(git subtree split --prefix="packages/$PACKAGE" 2>/dev/null)
+          test -n "$SPLIT_SHA"
+          REMOTE="https://x-access-token:${TOKEN}@github.com/tihloh/prefab-${PACKAGE}.git"
+          MAIN_SHA=$(git ls-remote "$REMOTE" refs/heads/main | cut -f1)
+          test "$MAIN_SHA" = "$SPLIT_SHA"
+          TAG_SHA=$(git ls-remote "$REMOTE" refs/tags/v0.7.0 | cut -f1)
+          if [ -n "$TAG_SHA" ]; then
+            test "$TAG_SHA" = "$SPLIT_SHA"
+            echo "Expected release tag already exists."
+          else
+            git push "$REMOTE" "$SPLIT_SHA:refs/tags/v0.7.0"
+          fi
+          test "$(git ls-remote "$REMOTE" refs/tags/v0.7.0 | cut -f1)" = "$SPLIT_SHA"
+          echo "Verified prefab-$PACKAGE v0.7.0 at $SPLIT_SHA"
